@@ -3,7 +3,7 @@ import {resolveAggregate} from '../../survey-results/resolve';
 import type {Aggregate} from '../../survey-results/types';
 import {readRegistry} from '../manifest/lifecycle';
 import {publicationManifest} from '../manifest/publication';
-import type {SurveyRecord, SurveyRegistry} from '../manifest/types';
+import type {SurveyRecord} from '../manifest/types';
 import type {Question} from '../types';
 import {requireProfileUrl} from './profile';
 import type {
@@ -228,7 +228,7 @@ export function readPilotConfig(value: unknown): PilotConfig {
 
 export interface PilotRunContext {
   readonly candidate: BuiltPilotCandidate;
-  readonly registry: SurveyRegistry;
+  readonly registry: unknown;
   readonly tallyConfig: TallyConfig;
   readonly aggregate: TallyArtifact;
 }
@@ -288,6 +288,8 @@ export function verifyPilotRun(value: unknown, context: PilotRunContext): PilotR
     fail('registry.current.preview does not select the pilot definition');
   compareRegisteredQuestions(registered, candidate);
 
+  if (typeof tallyConfig !== 'object' || tallyConfig === null)
+    fail('tally configuration must be an object');
   if (tallyConfig.network !== 'preview') fail('tally configuration must target preview');
   if (
     !Array.isArray(tallyConfig.surveys) ||
@@ -297,6 +299,7 @@ export function verifyPilotRun(value: unknown, context: PilotRunContext): PilotR
   )
     fail('preview tally configuration does not include the pilot definition');
 
+  if (typeof aggregate !== 'object' || aggregate === null) fail('tally artifact must be an object');
   if (aggregate.network !== 'preview') fail('tally artifact must target preview');
   if (!aggregate.tip || aggregate.tip.block !== pilot.tally.block)
     fail('tally block does not match the recorded preview tally');
@@ -400,12 +403,9 @@ export function assertPilotGate(
   if (candidate.owner.type !== 'script')
     throw new Error('Pilot gate: mainnet core ownership must use a native script');
   const config = readPilotConfig(configValue);
-  const matches = config.pilots.filter((pilot) => pilot.fingerprint === candidate.fingerprint);
-  if (matches.length === 0)
+  const pilot = config.pilots.find((record) => record.fingerprint === candidate.fingerprint);
+  if (!pilot)
     throw new Error('Pilot gate: no signed-off preview pilot matches the frozen question set');
-  if (matches.length > 1)
-    throw new Error('Pilot gate: multiple signed-off pilots match the frozen question set');
-  const pilot = matches[0];
   const registry = readRegistry(registryValue);
   const preview = registry.surveys.find(
     (survey) => survey.network === 'preview' && survey.surveyRef === pilot.definition.surveyRef,

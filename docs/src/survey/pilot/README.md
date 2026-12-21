@@ -84,8 +84,8 @@ inputs and review the resulting PR.
    with `definition-metadata.cbor` from the owner credential matching the candidate. Confirm
    inclusion and record `txid#local-index` (index `0` for the single definition in this batch),
    defined epoch and owner.
-   The definition owner must prove ownership under CIP-179 mechanism A. All handlers/signing
-   tooling must call `assertPilotGate` only on mainnet; preview construction is allowed.
+   The definition owner must prove ownership under CIP-179 mechanism A. All mainnet
+   construction/signing tooling must call `assertPilotGate`; preview construction is allowed.
 3. After the approved preview definition exists, record its reviewed preview ref in the preview
    tally configuration through the normal reviewed PR process (never put test refs or any mainnet
    ref there). Capture a response from a Keyholder payment credential on preview with the B32

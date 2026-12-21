@@ -1,7 +1,6 @@
 /** B28 preview-pilot harness: construct candidates, verify evidence and enforce the B39 gate. */
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {readRegistry} from '../../src/survey/manifest/lifecycle';
 import {buildPilotCandidate} from '../../src/survey/pilot/candidate';
 import {assertPilotGate, readPilotConfig, verifyPilotRun} from '../../src/survey/pilot/evidence';
 import type {BuiltPilotCandidate} from '../../src/survey/pilot/types';
@@ -85,11 +84,22 @@ export interface ConstructedCandidateManifest {
   };
 }
 
-/** Write local construction artifacts; callers must have enforced the mainnet gate. */
+export interface PilotGateInputs {
+  readonly pilotConfig: unknown;
+  readonly registry: unknown;
+}
+
+/** Write local construction artifacts. Mainnet output requires a passing B39 gate first. */
 export async function writePilotCandidate(
   candidate: BuiltPilotCandidate,
   destination: string,
+  gate?: PilotGateInputs,
 ): Promise<ConstructedCandidateManifest> {
+  if (candidate.network === 'mainnet') {
+    if (!gate)
+      throw new Error('Pilot gate: mainnet candidate construction requires sign-off evidence');
+    assertPilotGate(gate.pilotConfig, candidate, gate.registry);
+  }
   await mkdir(destination, {recursive: true});
   const manifest: ConstructedCandidateManifest = {
     $comment:
@@ -125,15 +135,9 @@ export async function writePilotCandidate(
 export async function constructCandidate(
   input: unknown,
   destination: string,
-  gate?: {readonly pilotConfig: unknown; readonly registry: unknown},
+  gate?: PilotGateInputs,
 ): Promise<ConstructedCandidateManifest> {
-  const candidate = buildPilotCandidate(input);
-  if (candidate.network === 'mainnet') {
-    if (!gate)
-      throw new Error('Pilot gate: mainnet candidate construction requires sign-off evidence');
-    assertPilotGate(gate.pilotConfig, candidate, gate.registry);
-  }
-  return writePilotCandidate(candidate, destination);
+  return writePilotCandidate(buildPilotCandidate(input), destination, gate);
 }
 
 async function verifyRun(
@@ -145,9 +149,7 @@ async function verifyRun(
   acceptFlags(flags, ['registry', 'tally-config', 'aggregate']);
   const candidate = buildPilotCandidate(await readJson(resolvePath(cwd, inputFile)));
   const record = await readJson(resolvePath(cwd, recordFile));
-  const registry = readRegistry(
-    await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY)),
-  );
+  const registry = await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY));
   const tallyConfig = previewTallyConfiguration(
     await readJson(resolvePath(cwd, flags['tally-config'] ?? DEFAULT_TALLY_CONFIG)),
   );
@@ -161,9 +163,7 @@ async function gate(inputFile: string, flags: Record<string, string>, cwd: strin
   acceptFlags(flags, ['pilot-config', 'registry']);
   const candidate = buildPilotCandidate(await readJson(resolvePath(cwd, inputFile)));
   const config = await readJson(resolvePath(cwd, flags['pilot-config'] ?? DEFAULT_PILOT_CONFIG));
-  const registry = readRegistry(
-    await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY)),
-  );
+  const registry = await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY));
   return assertPilotGate(config, candidate, registry);
 }
 
@@ -188,9 +188,9 @@ export async function main(
         acceptFlags(flags, ['pilot-config', 'registry']);
         if (positional.length !== 2) throw new Error(USAGE);
         const input = await readJson(resolvePath(cwd, positional[0]));
-        const probe = buildPilotCandidate(input);
-        const gate =
-          probe.network === 'mainnet'
+        const candidate = buildPilotCandidate(input);
+        const gate: PilotGateInputs | undefined =
+          candidate.network === 'mainnet'
             ? {
                 pilotConfig: await readJson(
                   resolvePath(cwd, flags['pilot-config'] ?? DEFAULT_PILOT_CONFIG),
@@ -198,7 +198,11 @@ export async function main(
                 registry: await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY)),
               }
             : undefined;
-        const manifest = await constructCandidate(input, resolvePath(cwd, positional[1]), gate);
+        const manifest = await writePilotCandidate(
+          candidate,
+          resolvePath(cwd, positional[1]),
+          gate,
+        );
         out.log(
           `Pilot candidate constructed: ${manifest.network} fingerprint ${manifest.fingerprint}`,
         );

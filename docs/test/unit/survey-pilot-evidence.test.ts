@@ -699,5 +699,21 @@ describe('B28/B39 pilot evidence and sign-off validation', () => {
     );
     expect(tallyConfig.preview).toEqual({surveys: [], approvedText: []});
     expect(tallyConfig.mainnet).toEqual({surveys: [], approvedText: []});
+    for (const network of ['preview', 'mainnet'] as const) {
+      const aggregate = JSON.parse(
+        readFileSync(path.join(root, `generated/survey-${network}/aggregate.json`), 'utf8'),
+      );
+      expect(aggregate).toEqual({
+        network,
+        generatedAt: null,
+        tip: null,
+        surveys: [],
+        audit: [],
+      });
+    }
+    const legacy = JSON.parse(
+      readFileSync(path.join(root, 'src/survey-results/aggregate.json'), 'utf8'),
+    );
+    expect(legacy).toMatchObject({surveyRef: 'core-1', questions: [], freeText: []});
   });
 });
