@@ -119,3 +119,7 @@ forged responses, proof failure, native-script thresholds, cancellation, inclusi
 replacement and abstention, rollback/provider failure, network isolation, byte-identical replay,
 and exact moderation. Real provider execution with a published preview definition remains the
 B28 pilot; inactive artifacts are not evidence of a funded end-to-end pilot or canonical survey.
+The B28 [preview-pilot harness and gate runbook](../src/survey/pilot/README.md) adds candidate
+construction, evidence/sign-off validation and the B39 mainnet gate (`npm run survey:pilot`).
+The live pilot, screen-reader pass and human sign-off remain blocked; `config/survey-pilot.json`
+stays empty and the committed registry/tally configs remain inactive until a real reviewed run.
