@@ -88,3 +88,12 @@ codec. Automated tests are not that review. This change does not grant approval 
 Canonical references and question-level evolution live in [the reviewed registry](manifest/README.md).
 The payload examples are not registered definitions. Registration never changes previously anchored
 bytes, extends the core's epoch-2000 horizon, or transfers an old definition's ownership.
+
+## Preview pilot and B39 gate (B28)
+
+The [preview pilot harness](pilot/README.md) constructs a candidate from supplied input, validates
+the recorded preview run, screen-reader evidence and human sign-off, and refuses mainnet
+definitions until a matching signed-off preview pilot exists. The harness and synthetic rehearsal
+tests are implemented; the live preview run, live screen-reader pass and issue #33 sign-off remain
+explicitly blocked, so `config/survey-pilot.json` stays empty and the registry/tally configuration
+stay inactive.

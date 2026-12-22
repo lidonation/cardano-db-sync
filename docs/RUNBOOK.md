@@ -310,10 +310,19 @@ A development server pins the snapshot at startup; restart after committing or f
 The snapshot date is the latest source date (HEAD or a retained event), not the wall clock.
 Repeating a build against unchanged history/tags/origin produces byte-identical feed data and XML.
 
-## Survey tally
+## Survey tally and preview pilot
 
 The read-only [B26 tally runbook](scripts/survey/README.md) covers per-network canonical reference
 activation, exact-answer moderation, artifact semantics, provider bounds and recovery. The
 **Survey tally** workflow is default-branch only, like chain refresh. Do not schedule feature
 branch code with provider credentials. Empty configuration deliberately emits inactive aggregates;
 B27/B28 must supply reviewed references and complete the preview pilot before activation.
+
+The [B28 preview-pilot harness and B39 gate runbook](src/survey/pilot/README.md) documents
+`npm run survey:pilot` (`candidate`, `verify-run`, `gate`, `check-config`), evidence/sign-off
+validation and the mainnet refusal path. **The live preview pilot, live screen-reader pass and
+issue #33 sign-off are not recorded**: no approved frozen question set, funded preview wallet,
+provider credential, B32 survey form or human approver exists yet. `config/survey-pilot.json`
+keeps `pilots: []`, canonical registry/tally configuration stays empty and B39 stays blocked
+until real evidence is reviewed. The CLI never writes canonical files and synthetic fixtures are
+test-only.

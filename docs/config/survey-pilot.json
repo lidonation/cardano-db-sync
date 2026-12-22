@@ -1,0 +1,5 @@
+{
+  "$comment": "Reviewed preview-pilot evidence and sign-off. Empty until a real preview pilot completes end to end and its human sign-off is recorded in issue #33. Never add sample references, synthetic evidence or a sign-off here; B39's mainnet gate stays closed until a matching record exists.",
+  "schemaVersion": 1,
+  "pilots": []
+}

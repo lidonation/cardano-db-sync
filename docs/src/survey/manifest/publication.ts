@@ -35,11 +35,12 @@ export function publicationManifest(
     }
     for (const question of aggregate.questions) {
       const registered = survey.questions[question.question];
-      if (
-        !registered ||
-        question.options.some((option) => option.option >= (registered.optionCount ?? 0))
-      ) {
-        throw new Error('Survey aggregate question/option is not registered');
+      if (!registered) throw new Error('Survey aggregate question is not registered');
+      // Numeric questions have no option count: the tally emits one row per observed value.
+      // Any other rows need a registered bound, so a missing optionCount fails closed.
+      const optionCount = registered.optionCount ?? (question.method === 4 ? Infinity : 0);
+      if (question.options.some((option) => option.option >= optionCount)) {
+        throw new Error('Survey aggregate option is not registered');
       }
     }
     if (

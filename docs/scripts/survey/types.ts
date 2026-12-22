@@ -55,6 +55,8 @@ export interface SurveyTally extends Omit<Aggregate, 'interim' | 'tallyBasis'> {
   interim: boolean;
   tallyBasis: 'response-time-only' | 'end-epoch';
   network: Network;
+  /** BLAKE2b-256 of the canonically encoded on-chain definition this tally validated against. */
+  definitionHash: string;
   state: 'interim' | 'final' | 'cancelled';
   /** Keyholders have no mutable registration/expiry; see README. */
   snapshotBasis: 'response-time-only' | 'end-epoch';

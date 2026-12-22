@@ -73,6 +73,38 @@ it('binds published results to a canonical definition on the build network', () 
     ),
   ).toThrow();
 });
+
+it('allows observed numeric rows when the registered non-option question has no fixed count', () => {
+  const numericRegistry = readRegistry({
+    ...registry,
+    surveys: [{...registry.surveys[0], questions: [{}]}],
+  });
+  const aggregate = {
+    ...aggregateJson,
+    surveyRef: ref,
+    questions: [
+      {
+        question: 0,
+        label: 'Numeric range',
+        method: 4,
+        options: [
+          {option: 0, label: '4', count: 1},
+          {option: 1, label: '42', count: 1},
+        ],
+      },
+    ],
+  };
+  expect(publicationManifest(numericRegistry, aggregate, 'preview')).toMatchObject({
+    surveyRef: ref,
+  });
+  // An option question registered without its count must fail closed, not lose its bound.
+  for (const method of [1, undefined]) {
+    const unbounded = {...aggregate, questions: [{...aggregate.questions[0], method}]};
+    expect(() => publicationManifest(numericRegistry, unbounded, 'preview')).toThrow(
+      /option is not registered/,
+    );
+  }
+});
 it('rejects cancelled tallies and refuses to invent cross-survey replacement totals', () => {
   const aggregate = {
     ...aggregateJson,

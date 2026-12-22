@@ -10,6 +10,7 @@
     {
       "network": "preview",
       "surveyRef": "0101010101010101010101010101010101010101010101010101010101010101#0",
+      "definitionHash": "fffc71774784e2d0da350230f391977a41bafa9143aad0131e480acf462b8d1f",
       "endEpoch": 2000,
       "interim": true,
       "tallyBasis": "response-time-only",
