@@ -25,13 +25,15 @@ transaction references, screen-reader results or approver names.
   - preview-only definition/response/tally/render references;
   - `end_epoch` 2000, core registry entry, matching owner/epoch/survey ref;
   - tally configuration includes that survey ref at epoch 2000;
+  - the tally's `definitionHash` equals the hash of the constructed candidate, so the definition
+    read from chain has the reviewed question types, constraints, owner and presentation anchor;
   - the generated preview aggregate is interim response-time-only and contains the audited,
     counted Keyholder response at the recorded transaction/index/credential;
   - publication and dashboard resolution accept the aggregate;
   - the recorded VoiceOver/NVDA pass proves `completed` and `submitted` with the response
     transaction, build commit, route and date;
   - sign-off names approvers, date, issue #33 comment permalink, what was tested and what changed,
-    and cannot predate the screen-reader pass.
+    and cannot predate the screen-reader pass or the recorded tally (dates are UTC).
 - `assertPilotGate` (and the CLI `gate` command) refuses every mainnet candidate unless a valid
   signed-off preview record matches the exact frozen fingerprint, its preview definition is the
   current, non-cancelled epoch-2000 core in the canonical registry with matching owner, epoch and
@@ -40,10 +42,9 @@ transaction references, screen-reader results or approver names.
   verification, the mainnet gate and config validation. `candidate` refuses mainnet inputs until
   the gate passes; the CLI only writes local construction artifacts and never edits canonical
   registry/tally/config files.
-- `src/survey/manifest/publication.ts` now validates fixed option bounds only for registered
-  questions that declare `optionCount`. Numeric non-option questions register without a fixed
-  count and emit observed value rows; without this, a legitimate numeric tally could not pass the
-  render boundary.
+- `src/survey/manifest/publication.ts` lets numeric questions (tally `method` 4) omit
+  `optionCount`, because they emit observed value rows. Every other question's rows must fall
+  within its registered count.
 
 ## Candidate input
 

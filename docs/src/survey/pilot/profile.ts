@@ -39,10 +39,11 @@ export function requireProfileUrl(
     url.protocol !== 'https:' ||
     url.username !== '' ||
     url.password !== '' ||
-    url.search !== '' ||
-    url.hash !== ''
+    // Also catches a bare trailing ? or #, which URL.search and URL.hash report as empty.
+    /[?#]/.test(value) ||
+    url.href !== value
   )
-    throw new Error(`${options.label} must be a clean HTTPS URL`);
+    throw new Error(`${options.label} must be a clean, normalized HTTPS URL`);
   if (url.origin !== profile.url || !url.pathname.startsWith(profile.baseUrl))
     throw new Error(`${options.label} must stay on the ${network} site origin and base path`);
   if (options.requireFile && (url.pathname === profile.baseUrl || url.pathname.endsWith('/')))

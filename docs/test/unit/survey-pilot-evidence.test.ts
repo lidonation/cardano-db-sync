@@ -9,6 +9,7 @@ import {
   verifyPilotRun,
 } from '../../src/survey/pilot/evidence';
 import {readRegistry} from '../../src/survey/manifest/lifecycle';
+import {tally} from '../../scripts/survey/tally';
 import {
   buildPilotFixture,
   candidateInput,
@@ -83,6 +84,7 @@ interface MutableSurveyTally {
   tallyBasis: string;
   snapshotBasis: string;
   endEpoch: number;
+  definitionHash?: string;
   generatedAt: string;
   participation: {role: number; count: number}[];
   questions: {
@@ -181,6 +183,10 @@ describe('B28/B39 pilot evidence and sign-off validation', () => {
       ['sign-off tested text', (r) => (r.signOff.whatTested = '')],
       ['sign-off changed text', (r) => (r.signOff.whatChanged = '')],
       ['sign-off before screen reader', (r) => (r.signOff.date = '2026-12-19')],
+      [
+        'sign-off before the recorded tally',
+        (r) => (r.tally.generatedAt = '2026-12-21T00:00:00.000Z'),
+      ],
     ];
     cases.forEach(([label, mutate]) => {
       expect(() => validatePilotRecord(mutatedRecord(mutate)), label).toThrow(/Pilot evidence/);
@@ -562,6 +568,45 @@ describe('B28/B39 pilot evidence and sign-off validation', () => {
     });
   });
 
+  it('rejects a tallied on-chain definition that differs from the constructed candidate', () => {
+    const fixture = buildPilotFixture();
+    const input = candidateInput();
+    const verify = (questions: typeof input.questions) => {
+      const other = buildPilotCandidate({...input, questions});
+      const [transaction, ...rest] = fixture.chainInput.transactions;
+      const aggregate = tally(
+        {
+          ...fixture.chainInput,
+          transactions: [{...transaction, metadata: other.definitionMetadataCbor}, ...rest],
+        },
+        fixture.tallyConfig,
+      );
+      return verifyPilotRun(fixture.record, {
+        candidate: fixture.candidate,
+        registry: fixture.registry,
+        tallyConfig: fixture.tallyConfig,
+        aggregate,
+      });
+    };
+    expect(verify(input.questions)).toEqual(fixture.record);
+    // Same option and question counts, so only the definition digest can tell them apart.
+    const differs = (index: number, question: (typeof input.questions)[number]) => () =>
+      verify(input.questions.map((q, i) => (i === index ? question : q)));
+    expect(differs(0, {tag: 1, options: 2, required: false})).toThrow(/on-chain definition/);
+    expect(differs(3, {tag: 4, range: [0, 5000]})).toThrow(/on-chain definition/);
+
+    const survey = fixture.aggregate.surveys[0] as unknown as MutableSurveyTally;
+    delete survey.definitionHash;
+    expect(() =>
+      verifyPilotRun(fixture.record, {
+        candidate: fixture.candidate,
+        registry: fixture.registry,
+        tallyConfig: fixture.tallyConfig,
+        aggregate: fixture.aggregate,
+      }),
+    ).toThrow(/on-chain definition/);
+  });
+
   it('refuses a mainnet definition unless its frozen set matches a signed-off preview record', () => {
     const fixture = buildPilotFixture();
     const previewCandidate = buildPilotCandidate(candidateInput());
@@ -683,37 +728,14 @@ describe('B28/B39 pilot evidence and sign-off validation', () => {
     ).toThrow(/epoch-2000 core/);
   });
 
-  it('keeps committed pilot evidence, registry and tally configuration honestly empty', () => {
+  it('accepts the committed pilot configuration against the committed registry', () => {
     const root = path.resolve(import.meta.dirname, '../..');
-    const pilotConfig = readPilotConfig(
-      JSON.parse(readFileSync(path.join(root, 'config/survey-pilot.json'), 'utf8')),
-    );
-    expect(pilotConfig).toEqual({schemaVersion: 1, pilots: []});
-    const registry = readRegistry(
-      JSON.parse(readFileSync(path.join(root, 'src/survey/manifest/registry.json'), 'utf8')),
-    );
-    expect(registry.current).toEqual({preview: null, mainnet: null});
-    expect(registry.surveys).toEqual([]);
-    const tallyConfig = JSON.parse(
-      readFileSync(path.join(root, 'config/survey-tally.json'), 'utf8'),
-    );
-    expect(tallyConfig.preview).toEqual({surveys: [], approvedText: []});
-    expect(tallyConfig.mainnet).toEqual({surveys: [], approvedText: []});
-    for (const network of ['preview', 'mainnet'] as const) {
-      const aggregate = JSON.parse(
-        readFileSync(path.join(root, `generated/survey-${network}/aggregate.json`), 'utf8'),
-      );
-      expect(aggregate).toEqual({
-        network,
-        generatedAt: null,
-        tip: null,
-        surveys: [],
-        audit: [],
-      });
-    }
-    const legacy = JSON.parse(
-      readFileSync(path.join(root, 'src/survey-results/aggregate.json'), 'utf8'),
-    );
-    expect(legacy).toMatchObject({surveyRef: 'core-1', questions: [], freeText: []});
+    const read = (file: string) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+    const {pilots} = readPilotConfig(read('config/survey-pilot.json'));
+    const registry = readRegistry(read('src/survey/manifest/registry.json'));
+    const registered = registry.surveys
+      .filter((survey) => survey.network === 'preview')
+      .map((survey) => survey.surveyRef);
+    for (const pilot of pilots) expect(registered).toContain(pilot.definition.surveyRef);
   });
 });

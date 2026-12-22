@@ -1,7 +1,12 @@
 /** CIP-179 v5's thirteen steps for the site's locked public/Keyholder subset. */
 import {blake2b} from '@noble/hashes/blake2b';
 import {decodeMetadata, utf8} from '../../src/survey/metadata';
-import {buildResponse, validateDefinition, verifyAnchor} from '../../src/survey/payload';
+import {
+  buildResponse,
+  definitionHash,
+  validateDefinition,
+  verifyAnchor,
+} from '../../src/survey/payload';
 import type {
   Anchor,
   Answer,
@@ -446,6 +451,7 @@ export function tally(input: ChainInput, config: TallyConfig): TallyArtifact {
     return {
       network: input.network,
       surveyRef: ref,
+      definitionHash: definitionHash(record.definition),
       endEpoch,
       interim: input.epoch <= endEpoch,
       tallyBasis: input.epoch > endEpoch ? 'end-epoch' : 'response-time-only',

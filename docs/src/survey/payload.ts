@@ -70,6 +70,11 @@ export function verifyAnchor(rawBytes: Uint8Array, value: Anchor): boolean {
   anchor(value);
   return hash(rawBytes).every((byte, index) => byte === value[1][index]);
 }
+/** BLAKE2b-256 of the canonically encoded definition, independent of on-chain map key order. */
+export function definitionHash(definition: Definition): string {
+  const bytes = hash(encodeMetadata(definition));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 export function freeTextQuestion(schemaUri: string): Question {
   const value: Anchor = [chunkText(schemaUri), hash(FREE_TEXT_SCHEMA_BYTES)];
   anchor(value);

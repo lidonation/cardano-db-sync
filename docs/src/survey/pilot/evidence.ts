@@ -4,6 +4,7 @@ import type {Aggregate} from '../../survey-results/types';
 import {readRegistry} from '../manifest/lifecycle';
 import {publicationManifest} from '../manifest/publication';
 import type {SurveyRecord} from '../manifest/types';
+import {definitionHash} from '../payload';
 import type {Question} from '../types';
 import {requireProfileUrl} from './profile';
 import type {
@@ -14,35 +15,13 @@ import type {
   PilotScreenReaderEvidence,
   PilotSignOffEvidence,
 } from './types';
+import {fieldReaders} from './validation';
 
-const fail = (message: string): never => {
-  throw new Error(`Pilot evidence: ${message}`);
-};
-const record = (value: unknown, label: string): Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    fail(`${label} must be an object`);
-  return value as Record<string, unknown>;
-};
-const exactKeys = (
-  value: Record<string, unknown>,
-  label: string,
-  required: readonly string[],
-  optional: readonly string[] = [],
-): void => {
-  for (const key of Object.keys(value))
-    if (!required.includes(key) && !optional.includes(key))
-      fail(`${label} has unknown field ${key}`);
-  for (const key of required) if (!Object.hasOwn(value, key)) fail(`${label} is missing ${key}`);
-};
+const {fail, record, exactKeys, integer} = fieldReaders('Pilot evidence');
 const text = (value: unknown, label: string, max: number): string => {
   if (typeof value !== 'string' || value.trim().length === 0 || value.length > max)
     fail(`${label} must be non-empty text up to ${max} characters`);
   return value as string;
-};
-const integer = (value: unknown, label: string, min = 0, max = Number.MAX_SAFE_INTEGER): number => {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max)
-    fail(`${label} is outside its integer range`);
-  return value as number;
 };
 const hex = (value: unknown, length: number, label: string): string => {
   if (typeof value !== 'string' || !new RegExp(`^[a-f0-9]{${length}}$`).test(value))
@@ -178,6 +157,9 @@ export function validatePilotRecord(value: unknown): PilotRecord {
   const signOff = validateSignOff(pilot.signOff);
   if (signOff.date < screenReader.testedAt)
     fail('signOff.date cannot precede the screen-reader pass');
+  const generatedAt = isoTimestamp(tally.generatedAt, 'tally.generatedAt');
+  if (signOff.date < generatedAt.slice(0, 10))
+    fail('signOff.date (UTC) cannot precede the recorded tally');
 
   return {
     network: 'preview',
@@ -186,7 +168,7 @@ export function validatePilotRecord(value: unknown): PilotRecord {
     response: {transaction, responseIndex, credential},
     tally: {
       block: hex(tally.block, 64, 'tally.block'),
-      generatedAt: isoTimestamp(tally.generatedAt, 'tally.generatedAt'),
+      generatedAt,
     },
     render: {
       url: requireProfileUrl(render.url, 'preview', {
@@ -324,6 +306,10 @@ export function verifyPilotRun(value: unknown, context: PilotRunContext): PilotR
     survey.snapshotBasis !== 'response-time-only'
   )
     fail('pilot must render an interim response-time-only survey tally');
+  // The registry only records option counts. This binds the reviewed fingerprint to the exact
+  // definition the tally read from chain: question types, constraints, owner and anchor.
+  if (survey.definitionHash !== definitionHash(candidate.definition))
+    fail('on-chain definition does not match the constructed preview candidate');
   if (survey.endEpoch !== 2000) fail('tally survey endEpoch must be 2000');
   if (survey.generatedAt !== pilot.tally.generatedAt)
     fail('tally survey generatedAt does not match the recorded preview tally');

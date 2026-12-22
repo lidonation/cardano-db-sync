@@ -179,6 +179,13 @@ describe('B28 pilot candidate construction (SUR-16/SUR-17)', () => {
       },
       {...candidate(), presentationUri: `${PREVIEW_URI}?v=1`},
       {...candidate(), presentationUri: `${PREVIEW_URI}#section`},
+      {...candidate(), presentationUri: `${PREVIEW_URI}?`},
+      {...candidate(), presentationUri: `${PREVIEW_URI}#`},
+      {...candidate(), presentationUri: ` ${PREVIEW_URI}`},
+      {
+        ...candidate(),
+        presentationUri: 'https://lidonation.github.io/cardano-db-sync/x/../survey/p.json',
+      },
       {
         ...candidate(),
         presentationUri: 'https://user:pass@lidonation.github.io/cardano-db-sync/survey/p.json',
