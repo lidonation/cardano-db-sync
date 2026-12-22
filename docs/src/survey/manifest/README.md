@@ -68,9 +68,9 @@ manifest is now **only** `survey-results/__fixtures__/sample-manifest.json`, use
 regressions, never as production authority. The current dashboard artifact is single-core;
 `publicationManifest` accepts canonical same-network standalone core results, or the empty unpublished
 sentinel. It fails closed on cross-survey subsumption data until B26 supplies a registry-resolved,
-credential-deduplicated artifact and its renderer consumes these helpers. Option bounds are
-checked only when a registered question declares `optionCount`; numeric non-option questions have
-no fixed count and emit observed value rows. Wallet/composer UI (B32), multi-survey
+credential-deduplicated artifact and its renderer consumes these helpers. Option bounds come
+from the registered `optionCount`. Only numeric questions (tally `method` 4) may omit it, because
+they emit observed value rows; any other rows without a registered count are rejected. Wallet/composer UI (B32), multi-survey
 tally/renderer integration (B26/B44), the live pilot evidence/sign-off (B28 harness only; see
 `src/survey/pilot/README.md`) and key custody (B45) are not implemented here. No production
 survey is registered by this ticket.

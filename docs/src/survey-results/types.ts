@@ -60,6 +60,8 @@ export interface HistoryPoint {
 export interface QuestionTally {
   readonly question: number;
   readonly label: string;
+  /** CIP-179 question tag, emitted by B26. Numeric (4) rows are observed values, not options. */
+  readonly method?: number;
   readonly options: readonly OptionTally[];
   /**
    * SUR-18 — derived, not structural: a historical view computed from response epochs.
