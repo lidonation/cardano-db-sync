@@ -4,7 +4,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {readRegistry} from '../../src/survey/manifest/lifecycle';
 import {buildPilotCandidate} from '../../src/survey/pilot/candidate';
-import {main, constructCandidate} from '../../scripts/survey/pilot';
+import {main, writePilotCandidate} from '../../scripts/survey/pilot';
 import {buildPilotFixture, candidateInput, mainnetCandidateInput} from './survey-pilot-fixture';
 
 function capture() {
@@ -104,6 +104,26 @@ describe('B28 survey pilot harness CLI', () => {
         await main(['candidate', 'input.json', 'out3', '--surprise'], root, missingValue.out),
       ).toBe(1);
       expect(missingValue.errors.join('\n')).toContain('Missing value');
+      const repeated = capture();
+      expect(
+        await main(
+          ['candidate', 'input.json', 'out3', '--registry', 'a', '--registry', 'b'],
+          root,
+          repeated.out,
+        ),
+      ).toBe(1);
+      expect(repeated.errors.join('\n')).toContain('Repeated option --registry');
+      const prototype = capture();
+      expect(
+        await main(['candidate', 'input.json', 'out3', '--__proto__', 'x'], root, prototype.out),
+      ).toBe(1);
+      expect(prototype.errors.join('\n')).toContain('Unknown option');
+
+      // A failed rewrite must not leave the old manifest describing mixed artifacts.
+      await rm(path.join(root, 'out/definition-metadata.cbor'));
+      await mkdir(path.join(root, 'out/definition-metadata.cbor'));
+      expect(await main(['candidate', 'input.json', 'out'], root, capture().out)).toBe(1);
+      await expect(readFile(path.join(root, 'out/candidate-manifest.json'))).rejects.toThrow();
       const emptyOption = capture();
       expect(await main(['candidate', '--'], root, emptyOption.out)).toBe(1);
       expect(emptyOption.errors.join('\n')).toContain('Invalid empty option');
@@ -227,7 +247,10 @@ describe('B28 survey pilot harness CLI', () => {
         readFile(path.join(root, 'mainnet-out/candidate-manifest.json')),
       ).rejects.toThrow();
       await expect(
-        constructCandidate(mainnetCandidateInput(), path.join(root, 'direct-out')),
+        writePilotCandidate(
+          buildPilotCandidate(mainnetCandidateInput()),
+          path.join(root, 'direct-out'),
+        ),
       ).rejects.toThrow(/requires sign-off evidence/);
 
       const pilotConfig = await writeJson(root, 'reviewed-pilot.json', {

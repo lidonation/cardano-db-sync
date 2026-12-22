@@ -1,5 +1,5 @@
 /** B28 preview-pilot harness: construct candidates, verify evidence and enforce the B39 gate. */
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {buildPilotCandidate} from '../../src/survey/pilot/candidate';
 import {assertPilotGate, readPilotConfig, verifyPilotRun} from '../../src/survey/pilot/evidence';
@@ -40,7 +40,7 @@ function parseArgs(argv: string[]): {
   flags: Record<string, string>;
 } {
   const positional: string[] = [];
-  const flags: Record<string, string> = {};
+  const flags: Record<string, string> = Object.create(null);
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (!arg.startsWith('--')) {
@@ -51,6 +51,7 @@ function parseArgs(argv: string[]): {
     if (!name) throw new Error('Invalid empty option');
     const value = argv[index + 1];
     if (value === undefined || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+    if (Object.hasOwn(flags, name)) throw new Error(`Repeated option ${arg}`);
     flags[name] = value;
     index++;
   }
@@ -117,27 +118,28 @@ export async function writePilotCandidate(
       definitionMetadataCbor: 'definition-metadata.cbor',
     },
   };
+  // The manifest is removed first and written last, so it never describes mixed artifacts.
+  const manifestFile = path.join(destination, 'candidate-manifest.json');
+  await rm(manifestFile, {force: true});
   await Promise.all([
     writeFile(path.join(destination, manifest.files.presentation), candidate.presentationBytes),
     writeFile(
       path.join(destination, manifest.files.definitionMetadataCbor),
       candidate.definitionMetadataCbor,
     ),
-    writeFile(
-      path.join(destination, 'candidate-manifest.json'),
-      JSON.stringify(manifest, null, 2) + '\n',
-    ),
   ]);
+  await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
 
-/** Construct a candidate into a local untracked directory; canonical data is never modified. */
-export async function constructCandidate(
-  input: unknown,
-  destination: string,
-  gate?: PilotGateInputs,
-): Promise<ConstructedCandidateManifest> {
-  return writePilotCandidate(buildPilotCandidate(input), destination, gate);
+async function loadGateInputs(
+  flags: Record<string, string>,
+  cwd: string,
+): Promise<PilotGateInputs> {
+  return {
+    pilotConfig: await readJson(resolvePath(cwd, flags['pilot-config'] ?? DEFAULT_PILOT_CONFIG)),
+    registry: await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY)),
+  };
 }
 
 async function verifyRun(
@@ -162,9 +164,8 @@ async function verifyRun(
 async function gate(inputFile: string, flags: Record<string, string>, cwd: string) {
   acceptFlags(flags, ['pilot-config', 'registry']);
   const candidate = buildPilotCandidate(await readJson(resolvePath(cwd, inputFile)));
-  const config = await readJson(resolvePath(cwd, flags['pilot-config'] ?? DEFAULT_PILOT_CONFIG));
-  const registry = await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY));
-  return assertPilotGate(config, candidate, registry);
+  const {pilotConfig, registry} = await loadGateInputs(flags, cwd);
+  return assertPilotGate(pilotConfig, candidate, registry);
 }
 
 async function checkConfig(configFile: string, cwd: string) {
@@ -189,15 +190,7 @@ export async function main(
         if (positional.length !== 2) throw new Error(USAGE);
         const input = await readJson(resolvePath(cwd, positional[0]));
         const candidate = buildPilotCandidate(input);
-        const gate: PilotGateInputs | undefined =
-          candidate.network === 'mainnet'
-            ? {
-                pilotConfig: await readJson(
-                  resolvePath(cwd, flags['pilot-config'] ?? DEFAULT_PILOT_CONFIG),
-                ),
-                registry: await readJson(resolvePath(cwd, flags.registry ?? DEFAULT_REGISTRY)),
-              }
-            : undefined;
+        const gate = candidate.network === 'mainnet' ? await loadGateInputs(flags, cwd) : undefined;
         const manifest = await writePilotCandidate(
           candidate,
           resolvePath(cwd, positional[1]),
