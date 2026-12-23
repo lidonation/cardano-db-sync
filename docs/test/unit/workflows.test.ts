@@ -174,3 +174,25 @@ describe('repository browser fixtures', () => {
     expect(lintConfig).toContain("'.cache/browser-fixtures/**'");
   });
 });
+
+describe('size and deploy budget trend wiring (B38)', () => {
+  it('records the published tree and trend with actions: read on both deploy jobs', async () => {
+    const action = yaml.load(
+      await fs.readFile(path.join(ROOT, '.github/actions/docs-deploy/action.yml'), 'utf8'),
+    ) as Workflow;
+    const steps = action.runs?.steps ?? [];
+    const clock = steps.find((step) => step.name === 'Start the deploy clock (BLD-1)');
+    expect(clock?.run).toContain('PUBLISH_RECORD=$RUNNER_TEMP/dbsync-publish-record.json');
+    const size = steps.find((step) => step.name?.startsWith('Published tree fits Pages'));
+    expect(size?.run).toContain('--record "$PUBLISH_RECORD"');
+    const elapsed = steps.find((step) => step.name?.startsWith('Deploy finished inside'));
+    expect(elapsed?.run).toContain('--record "$PUBLISH_RECORD" --trend');
+    expect(elapsed?.env?.GITHUB_TOKEN).toBe('${{ github.token }}');
+
+    const workflow = yaml.load(
+      await fs.readFile(path.join(ROOT, '.github/workflows/docs-site.yml'), 'utf8'),
+    ) as {jobs: Record<string, {permissions?: Record<string, string>}>};
+    expect(workflow.jobs['deploy-dev']?.permissions?.actions).toBe('read');
+    expect(workflow.jobs['deploy-production']?.permissions?.actions).toBe('read');
+  });
+});

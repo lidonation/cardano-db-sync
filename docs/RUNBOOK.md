@@ -16,7 +16,11 @@ One repository has one Pages site, so each repository publishes one profile (ENV
 Both deploy jobs live in `.github/workflows/docs-site.yml`, run on a push after the **Docs CI
 gate** passes, and never on a pull request or any other branch. Each asserts BLD-1: the published
 tree is measured against the 1 GB Pages limit before upload, and the deploy against the 10-minute
-Pages timeout after it. Both figures land in the job summary.
+Pages timeout after it. Both figures land in the job summary, followed by a deploy budget trend
+table: the current run's size and timing plus up to five recent completed runs on the same branch,
+fetched through the Actions API with the job's `actions: read` permission. The trend lookup is
+best-effort — no token, an offline runner or an API failure leaves the gate result unchanged and
+the summary says why the history is unavailable.
 
 The production job only exists in effect once the site is merged upstream (B48); on the fork it
 never runs.
@@ -136,7 +140,29 @@ failed` issue opens.
 | Deploy under 10 minutes   | deploy job, `check-publish.mjs elapsed` |
 | Per-locale asset budget   | Docs CI, `check:budget` (PERF-1)        |
 
-B38 replaces the asset budget's placeholder limits with the specification's.
+B38 replaces the asset budget's placeholder limits with the specification's. The deploy's size
+and elapsed figures are recorded with `--record` for the trend table (`--trend`), which is
+reporting only: the 1 GB and 10-minute checks remain the gates. Deploy steps pass
+`github.token` as `GITHUB_TOKEN` and both deploy jobs grant `actions: read` for the lookup. The
+budget tests cover a sparse tree seeded one byte past the default 1 GB limit, and trend rendering
+from an injected Actions API (including offline and failed-lookup fallbacks).
+
+### Route scoping (PERF-4)
+
+Every Docusaurus build loads the `dbsync-route-scope` plugin (`plugins/route-scope`). During the
+client compilation it records which scoped modules webpack placed in each chunk, then in
+`postBuild` compares that graph against `.docusaurus/routesChunkNames.json` and
+`client-manifest.json` for the locale being built. The build fails with the route, scope, chunk
+file and module when:
+
+- survey client code (`src/pages/survey`, `src/survey`, `src/survey-results` and generated
+  survey-results artifacts) appears in a non-`/survey` route or in a global entry chunk;
+- search client code (`src/search`, `src/components/SearchResult`) appears in any route's or
+  entrypoint's eagerly loaded chunks. Search must stay lazy until its UI opens.
+
+The check reads build output only and changes no emitted bytes; it runs for both profiles and
+every locale. `test/unit/route-scope.test.ts` proves detection with synthetic leaking fixtures
+and a real webpack compilation, and the live build fails if the assertion is broken.
 
 ### Weekly repository activity refresh (B52)
 
