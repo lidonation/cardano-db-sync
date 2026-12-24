@@ -6,6 +6,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {SITE_URL} from '../../playwright.config';
 import {UPDATES_FIXTURE_PATH} from '../../plugins/inventory';
 import {validateFeed} from '../../src/updates/model';
+import {WCAG_TAGS} from './audits';
 
 const HOSTILE_TITLE = '<img src=x onerror="window.__updatesInjected=true">';
 
@@ -149,21 +150,9 @@ for (const palette of ['light', 'dark', 'cream', 'navy']) {
     test(`WCAG 2.2 AA, reflow and focus: ${palette} ${width}px`, async ({page}) => {
       await open(page, width, palette);
       await page.getByRole('tab', {name: 'Total', exact: true}).click();
-      expect(
-        (
-          await new AxeBuilder({page})
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-            .analyze()
-        ).violations,
-      ).toEqual([]);
+      expect((await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
       await range(page, '2026-09-12', '2026-10-12');
-      expect(
-        (
-          await new AxeBuilder({page})
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-            .analyze()
-        ).violations,
-      ).toEqual([]);
+      expect((await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

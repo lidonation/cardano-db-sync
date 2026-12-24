@@ -16,6 +16,7 @@ import NavbarItem from '@theme/NavbarItem';
 
 import {NavbarFull} from '../../components/Navbar';
 
+import {dismissHoverMenusOnEscape} from './dismissHoverMenus';
 import {deriveNav, resolveDocsState, showVersionSelector, type NavbarItemConfig} from './items';
 import styles from './styles.module.css';
 
@@ -32,6 +33,11 @@ import styles from './styles.module.css';
 const PATHS = routePaths(routes);
 
 export default function Navbar(): ReactNode {
+  useEffect(() => {
+    const navbar = document.querySelector<HTMLElement>('.navbar');
+    return navbar ? dismissHoverMenusOnEscape(navbar) : undefined;
+  }, []);
+
   useEffect(() => {
     const navbar = document.querySelector<HTMLElement>('.navbar');
     if (!navbar) return;

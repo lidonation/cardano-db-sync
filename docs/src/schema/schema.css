@@ -40,6 +40,10 @@
 .schema-content svg text {
   fill: var(--dbs-text-primary);
 }
+/* Links beside text must remain distinguishable without relying on colour (WCAG 1.4.1). */
+.schema-content a {
+  text-decoration: underline;
+}
 /* Identifier links are text on the table surface, not text on Infima's code tint. */
 .schema-content a code {
   color: var(--dbs-accent-primary-text);

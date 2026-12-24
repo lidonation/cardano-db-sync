@@ -4,7 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {SITE_URL} from '../../playwright.config';
 import {CORE_TEAM, teams, tools} from '../../src/ecosystem/entries';
 
-import {openPalette, smallTargets} from './audits';
+import {openPalette, smallTargets, WCAG_TAGS} from './audits';
 import {contrast, paintedBackground} from './contrast';
 
 /**
@@ -221,9 +221,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
     for (const width of [375, 1440]) {
       test(`${palette} at ${width}px`, async ({page}) => {
         await open(page, width, palette);
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,
@@ -260,9 +258,7 @@ test('empty tools fixture names the state and offers recovery without accessibil
   });
   await page.keyboard.press('Enter');
   await expect(recovery).toHaveAttribute('data-activated', 'true');
-  const results = await new AxeBuilder({page})
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+  const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
   expect(results.violations).toEqual([]);
 });
 
@@ -291,7 +287,7 @@ for (const palette of ['light', 'dark', 'cream', 'navy']) {
     );
     const results = await new AxeBuilder({page})
       .include('section[aria-labelledby="roadmap"]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .withTags(WCAG_TAGS)
       .analyze();
     expect(results.violations).toEqual([]);
   });
@@ -344,9 +340,7 @@ for (const palette of ['light', 'dark', 'cream', 'navy']) {
     const section = page.locator('section[aria-labelledby="ecosystem-code-title"]');
     for (const name of ['12 months', '30 days', '7 days']) {
       await section.getByRole('tab', {name}).click();
-      const results = await new AxeBuilder({page})
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
       expect(results.violations).toEqual([]);
     }
   });

@@ -160,3 +160,42 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('Escape closes the hover-opened locale menu without moving the pointer (1.4.13)', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('docs/intro/');
+  await expect(page.locator('html')).toHaveAttribute('data-has-hydrated', 'true');
+  const dropdown = page.locator('.navbar .dropdown--hoverable:visible');
+  const menu = dropdown.locator('.dropdown__menu');
+  await dropdown.hover();
+  await expect(menu).toBeVisible();
+  // Hoverable: the pointer can travel onto the content without closing it.
+  await menu.getByRole('link').last().hover();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.mouse.move(0, 890);
+  await dropdown.hover();
+  await expect(menu).toBeVisible();
+});
+
+test('Escape on a hover-opened menu returns focus from its links to the trigger (2.4.3)', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('docs/intro/');
+  await expect(page.locator('html')).toHaveAttribute('data-has-hydrated', 'true');
+  const dropdown = page.locator('.navbar .dropdown--hoverable:visible');
+  const menu = dropdown.locator('.dropdown__menu');
+  const trigger = dropdown.locator('[aria-haspopup="true"]');
+  await dropdown.hover();
+  await expect(menu).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

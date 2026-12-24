@@ -7,7 +7,8 @@ import {SAMPLE_QUERIES} from '../../src/data/sample-queries';
 import {releaseFacts} from '../../src/data/release-facts';
 import {SURFACES} from '../../src/data/surfaces';
 
-import {openPalette, smallTargets} from './audits';
+import {openPalette, smallTargets, WCAG_TAGS} from './audits';
+import {contrast, paintedBackground} from './contrast';
 
 /**
  * B44-a — the landing page in a browser: every tier (DF-7, NAV-3), WCAG 2.2 AA in four palettes,
@@ -164,6 +165,25 @@ test.describe('content', () => {
   });
 });
 
+// axe reports these labels as undecided, and the minifier can reorder equal-specificity rules, so
+// the built stylesheet is measured too (test:landing:built).
+test.describe('Copy labels clear 4.5:1 on the surface they sit on (1.4.3)', () => {
+  for (const palette of ['light', 'dark', 'cream', 'navy']) {
+    test(palette, async ({page}) => {
+      await open(page, 1280, palette);
+      const labels = page.locator('main [data-dbs-component="Code / Copy"] button');
+      const count = await labels.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index++) {
+        const label = labels.nth(index);
+        const colour = await label.evaluate((element) => getComputedStyle(element).color);
+        const surface = await label.evaluate(paintedBackground);
+        expect(contrast(colour, surface), `copy button ${index}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});
+
 test.describe('axe, WCAG 2.2 AA', () => {
   for (const palette of ['light', 'dark', 'cream', 'navy']) {
     for (const width of [375, 1024, 1440]) {
@@ -172,9 +192,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
         await page
           .locator('details')
           .evaluateAll((items) => items.forEach((item) => item.setAttribute('open', '')));
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,

@@ -3,6 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 
 import {PROFILES} from '../../config/profiles';
 import {BROWSER_ORIGIN} from '../../playwright.config';
+import {WCAG_TAGS} from './audits';
 
 /**
  * B30 — the three global controls in the real navbar (THM-1, TOK-2, A11Y-29, DF-7).
@@ -211,10 +212,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
         );
         document.documentElement.setAttribute('data-dbs-palette', name);
       }, palette);
-      const results = await new AxeBuilder({page})
-        .include('.navbar')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const results = await new AxeBuilder({page}).include('.navbar').withTags(WCAG_TAGS).analyze();
       expect(results.violations.map((v) => v.id)).toEqual([]);
     });
   }

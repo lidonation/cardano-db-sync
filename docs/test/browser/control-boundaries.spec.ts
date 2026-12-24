@@ -4,6 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {INVENTORY_URL, BROWSER_ORIGIN} from '../../playwright.config';
 import {PROFILES} from '../../config/profiles';
 import {contrast, paintedBackground} from './contrast';
+import {WCAG_TAGS} from './audits';
 
 /**
  * B35 — control-boundary binding (TOK-6, FLOOR-3) and the active sidebar label (NAV-5).
@@ -161,10 +162,7 @@ test.describe('active sidebar label (NAV-5)', () => {
         'color',
         ACTIVE_LABEL[palette],
       );
-      const results = await new AxeBuilder({page})
-        .include(SIDEBAR)
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const results = await new AxeBuilder({page}).include(SIDEBAR).withTags(WCAG_TAGS).analyze();
       expect(
         results.violations.map((violation) => violation.id),
         palette,
