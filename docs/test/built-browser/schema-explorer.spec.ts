@@ -23,6 +23,18 @@ for (const palette of ['light', 'dark', 'cream', 'navy']) {
     expect(errors).toEqual([]);
   });
 }
+test('links beside schema text are distinguishable without colour (1.4.1)', async ({page}) => {
+  for (const [route, name] of [
+    ['schema/', 'ada_pots'],
+    ['schema/block/', 'All schema tables'],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.getByRole('main').getByRole('link', {name, exact: true})).toHaveCSS(
+      'text-decoration-line',
+      /underline/,
+    );
+  }
+});
 test('column anchors, rename continuity, guide links and client navigation work', async ({
   page,
   baseURL,
