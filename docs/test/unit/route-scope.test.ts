@@ -289,6 +289,13 @@ describe('routeScopingViolations', () => {
     ).toThrow(/has no route hash/);
   });
 
+  it('rejects an entrypoint the client manifest has no chunks for', () => {
+    const clientManifest: ClientManifest = {...CLIENT_MANIFEST, entrypoints: ['main', 'app']};
+    expect(() => routeScopingViolations(inputs({clientManifest}))).toThrow(
+      /no chunks for entrypoint "app"/,
+    );
+  });
+
   it('flattens array/nested origins, ignores other values and skips global chunks on routes', () => {
     const routesChunkNames: RouteChunkNames = {
       [`${BASE_URL}survey/results-465`]: {
@@ -528,6 +535,17 @@ describe('checkRouteScopingFiles and the Docusaurus plugin', () => {
     ).rejects.toThrow(/has no routes to check/);
   });
 
+  it('fails when the build has no survey modules to check', async () => {
+    await writeManifests(tempDir, ROUTES, CLIENT_MANIFEST);
+    await expect(
+      checkRouteScopingFiles({
+        generatedFilesDir: tempDir,
+        baseUrl: BASE_URL,
+        chunks: {chunks: {'50': [MODULES.search]}},
+      }),
+    ).rejects.toThrow(/no survey modules in the client build/);
+  });
+
   it('wires client capture into postBuild, rejects missing capture and leaves the server alone', async () => {
     const context = {
       siteDir: '/site',
@@ -575,7 +593,7 @@ describe('checkRouteScopingFiles and the Docusaurus plugin', () => {
     const leakingCompilation = {
       chunks: [{id: '30', ids: ['30']}],
       chunkGraph: {
-        getChunkModulesIterable: () => [{resource: MODULES.search}],
+        getChunkModulesIterable: () => [{resource: MODULES.search}, {resource: MODULES.dashboard}],
       },
     } as unknown as Compilation;
     handler?.({compilation: leakingCompilation});

@@ -18,8 +18,14 @@ import type {Compilation, Compiler} from 'webpack';
  *   - search client code (`src/search`, `src/components/SearchResult`) is in no route's or
  *     entrypoint's chunks: it stays lazy until search opens.
  *
- * A violation fails the build naming the route(s), scope, chunk file and module. The check reads
- * build output only, so the development server is untouched and the published bytes are unchanged.
+ * A violation fails the build naming the route(s), scope, chunk file and module. So does a build the
+ * check cannot see into: an entrypoint absent from the manifest, or no survey module at all (its
+ * sources moved and the patterns below no longer match). No page imports the search client until the
+ * search UI (B31) lands, so its absence is not an error; require it here once it does.
+ *
+ * Chunks a route imports lazily, the 404 page's included, are not in the route map and are not
+ * checked. The check reads build output only, so the development server is untouched and the
+ * published bytes are unchanged.
  */
 
 export type RouteScope = 'search' | 'survey';
@@ -143,6 +149,11 @@ export function routeScopingViolations({
   const modulesByChunk = chunks.chunks;
   const globalChunks = new Set<string>();
   for (const entrypoint of clientManifest.entrypoints) {
+    if (!clientManifest.origins[entrypoint]?.length) {
+      throw new Error(
+        `PERF-4: client-manifest.json lists no chunks for entrypoint "${entrypoint}".`,
+      );
+    }
     for (const chunk of chunksForOrigins(clientManifest, [entrypoint])) {
       globalChunks.add(chunk);
     }
@@ -303,6 +314,17 @@ export class RouteScopeCapturePlugin {
   }
 }
 
+/** Fail when no survey module was captured, which would let every route pass unchecked. */
+function assertSurveyCaptured({chunks}: ChunkModules): void {
+  if (
+    !Object.values(chunks)
+      .flat()
+      .some((module) => scopeOf(module) === 'survey')
+  ) {
+    throw new Error('PERF-4: no survey modules in the client build; update its path patterns.');
+  }
+}
+
 /** Read the generated manifests and enforce route scoping for the captured client graph. */
 export async function checkRouteScopingFiles({
   generatedFilesDir,
@@ -315,6 +337,7 @@ export async function checkRouteScopingFiles({
   chunks: ChunkModules;
   siteDir?: string;
 }): Promise<void> {
+  assertSurveyCaptured(chunks);
   const routesChunkNames = JSON.parse(
     await readFile(path.join(generatedFilesDir, 'routesChunkNames.json'), 'utf8'),
   ) as RouteChunkNames;
