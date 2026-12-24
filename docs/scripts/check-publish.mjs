@@ -30,6 +30,12 @@ export const TIME_LIMIT = 600;
 /** How many earlier deploys the job-summary trend lists. */
 export const TREND_RUNS = 5;
 
+/** How long the whole best-effort trend lookup may take, in milliseconds. */
+const TREND_DEADLINE = 20_000;
+
+const USAGE =
+  'usage: check-publish.mjs size <dir> | elapsed <started-unix-seconds> [--record <file>] [--trend]';
+
 const CLOCK_STEP = 'Start the deploy clock (BLD-1)';
 const ELAPSED_STEP = 'Deploy finished inside the Pages timeout (BLD-1)';
 
@@ -99,20 +105,23 @@ async function readRecord(file) {
 
 /** The workflow file named in the Actions API path, from the environment GitHub provides. */
 function workflowFile(env) {
-  if (env.GITHUB_WORKFLOW_FILE) return env.GITHUB_WORKFLOW_FILE;
   const ref = env.GITHUB_WORKFLOW_REF?.split('@')[0];
   if (ref) return path.posix.basename(ref);
   return 'docs-site.yml';
 }
 
-/** The deploy job in a run's jobs response, identified by the BLD-1 step it always carries. */
+/**
+ * The deploy job that ran in a run's jobs response, identified by the BLD-1 step it always carries.
+ * A run whose gate failed still lists its deploy jobs, as skipped: those deployed nothing.
+ */
 export function deployJob(jobs) {
   if (!Array.isArray(jobs)) return null;
+  const ran = jobs.filter((job) => job?.conclusion !== 'skipped');
   return (
-    jobs.find(
+    ran.find(
       (job) => Array.isArray(job?.steps) && job.steps.some((step) => step?.name === ELAPSED_STEP),
     ) ??
-    jobs.find((job) => /^Deploy .+ site to Pages$/.test(job?.name ?? '')) ??
+    ran.find((job) => /^Deploy .+ site to Pages$/.test(job?.name ?? '')) ??
     null
   );
 }
@@ -130,7 +139,7 @@ export function deploySeconds(job) {
   return Math.round(milliseconds / 1000);
 }
 
-async function githubJson(url, token, fetchImpl) {
+async function githubJson(url, token, fetchImpl, signal) {
   const response = await fetchImpl(url, {
     headers: {
       Accept: 'application/vnd.github+json',
@@ -138,7 +147,7 @@ async function githubJson(url, token, fetchImpl) {
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'cardano-db-sync-check-publish',
     },
-    signal: globalThis.AbortSignal.timeout(10_000),
+    signal,
   });
   if (!response.ok) {
     throw new Error(`GitHub API responded ${response.status}`);
@@ -148,7 +157,7 @@ async function githubJson(url, token, fetchImpl) {
 
 /**
  * Recent deploy runs on the same branch, newest first. Best-effort: returns a reason instead of
- * throwing when the Actions API cannot be reached.
+ * throwing when the Actions API cannot be reached, with whatever runs it had read by then.
  */
 export async function recentDeploys({env = process.env, fetchImpl = globalThis.fetch} = {}) {
   const token = env.GITHUB_TOKEN;
@@ -162,22 +171,25 @@ export async function recentDeploys({env = process.env, fetchImpl = globalThis.f
   const currentRun = Number(env.GITHUB_RUN_ID);
   const params = new globalThis.URLSearchParams({per_page: '15', status: 'completed'});
   if (branch) params.set('branch', branch);
+  const signal = globalThis.AbortSignal.timeout(TREND_DEADLINE);
+  const runs = [];
   try {
     const listing = await githubJson(
       `${base}/repos/${repository}/actions/workflows/${workflow}/runs?${params}`,
       token,
       fetchImpl,
+      signal,
     );
     const candidates = (listing.workflow_runs ?? []).filter(
       (run) => Number(run?.id) !== currentRun,
     );
-    const runs = [];
     for (const run of candidates) {
       if (runs.length >= TREND_RUNS) break;
       const jobs = await githubJson(
         `${base}/repos/${repository}/actions/runs/${run.id}/jobs?per_page=100`,
         token,
         fetchImpl,
+        signal,
       );
       const job = deployJob(jobs.jobs ?? []);
       const seconds = deploySeconds(job);
@@ -196,7 +208,7 @@ export async function recentDeploys({env = process.env, fetchImpl = globalThis.f
     return {runs};
   } catch (error) {
     return {
-      runs: [],
+      runs,
       reason: error instanceof Error ? error.message : String(error),
     };
   }
@@ -228,7 +240,8 @@ export function renderTrend({seconds, timeLimit, record, env = process.env, hist
     );
   }
   if (history.reason) {
-    lines.push('', `_Recent deploy history unavailable: ${history.reason.replace(/\|/g, '\\|')}_`);
+    const state = (history.runs ?? []).length > 0 ? 'incomplete' : 'unavailable';
+    lines.push('', `_Recent deploy history ${state}: ${history.reason.replace(/\|/g, '\\|')}_`);
   } else if ((history.runs ?? []).length === 0) {
     lines.push('', '_No earlier deploy runs found._');
   }
@@ -259,9 +272,7 @@ export async function main(
 ) {
   const parsed = parseArgs(args);
   if (!parsed) {
-    out.error(
-      'usage: check-publish.mjs size <dir> | elapsed <started-unix-seconds> [--record <file>] [--trend]',
-    );
+    out.error(USAGE);
     return 2;
   }
   const {mode, value, record: recordPath, trend} = parsed;
@@ -288,7 +299,7 @@ export async function main(
         );
       }
     }
-    const line = `published tree ${mb(bytes)} of ${mb(limits.size)} (${((100 * bytes) / limits.size).toFixed(1)}%)`;
+    const line = `published tree ${mb(bytes)} of ${mb(limits.size)} (${pct(bytes, limits.size)})`;
     if (bytes > limits.size) {
       out.error(`check:publish - over the Pages limit: ${line} (BLD-1)`);
       return 1;
@@ -320,9 +331,7 @@ export async function main(
     }
     return status;
   }
-  out.error(
-    'usage: check-publish.mjs size <dir> | elapsed <started-unix-seconds> [--record <file>] [--trend]',
-  );
+  out.error(USAGE);
   return 2;
 }
 

@@ -88,7 +88,8 @@ describe('deploy timing trend (B38)', () => {
   const env = {
     GITHUB_TOKEN: 'test-token',
     GITHUB_REPOSITORY: 'lidonation/cardano-db-sync',
-    GITHUB_WORKFLOW_FILE: 'docs-site.yml',
+    GITHUB_WORKFLOW_REF:
+      'lidonation/cardano-db-sync/.github/workflows/docs-site.yml@refs/heads/release/community-site',
     GITHUB_REF_NAME: 'release/community-site',
     GITHUB_RUN_ID: '300',
     GITHUB_RUN_NUMBER: '30',
@@ -231,6 +232,39 @@ describe('deploy timing trend (B38)', () => {
     expect(
       deploySeconds({started_at: '2026-01-01T00:00:10Z', completed_at: '2026-01-01T00:00:00Z'}),
     ).toBeNull();
+  });
+
+  it('ignores deploy jobs GitHub skipped because the gate failed', () => {
+    const at = '2026-01-01T00:00:00Z';
+    const skipped = {conclusion: 'skipped', started_at: at, completed_at: at, steps: []};
+    expect(
+      deployJob([
+        {...skipped, name: 'Deploy production site to Pages'},
+        {...skipped, name: 'Deploy developer site to Pages'},
+      ]),
+    ).toBeNull();
+  });
+
+  it('keeps the runs already read when a later lookup fails', async () => {
+    const fetchImpl = (async (url: URL | RequestInfo) => {
+      const href = String(url);
+      if (href.includes('/runs?')) return response({workflow_runs: [{id: 1}, {id: 2}]});
+      if (href.includes('/runs/2/jobs')) return response({}, false, 502);
+      return response({
+        jobs: [
+          {
+            name: 'Deploy developer site to Pages',
+            conclusion: 'success',
+            started_at: '2026-01-01T00:00:00Z',
+            completed_at: '2026-01-01T00:01:00Z',
+          },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const history = await recentDeploys({env, fetchImpl});
+    expect(history.runs.map((run) => run.id)).toEqual([1]);
+    const report = renderTrend({seconds: 1, timeLimit: 600, record: null, env, history});
+    expect(report).toContain('history incomplete: GitHub API responded 502');
   });
 
   it('parses --record=file and rejects empty or missing values', () => {
