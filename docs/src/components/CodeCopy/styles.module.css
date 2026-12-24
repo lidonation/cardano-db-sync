@@ -80,7 +80,8 @@
   background: transparent;
   color: var(--dbs-code-text-muted);
 }
-.wrap[data-tone='surface'] .copy {
+/* Both attributes: the minifier may reorder rules of equal specificity (WCAG 1.4.3). */
+.wrap[data-variant='plain'][data-tone='surface'] .copy {
   color: var(--dbs-text-secondary);
 }
 
