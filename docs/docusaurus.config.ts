@@ -25,6 +25,7 @@ import lazyPrismPlugin from './plugins/lazy-prism';
 import inventoryPlugin, {layoutFixturePlugins} from './plugins/inventory';
 import palettePlugin from './plugins/palette';
 import routeManifestPlugin from './plugins/route-manifest';
+import routeScopePlugin from './plugins/route-scope';
 import securityPlugin from './plugins/security';
 import {NAVBAR_MENU, FOOTER_MENU, SURFACES} from './src/data/surfaces';
 import {releaseFacts} from './src/data/release-facts';
@@ -142,6 +143,7 @@ const config: Config = {
     palettePlugin,
     cssPrunePlugin,
     sharedCodePlugin,
+    routeScopePlugin,
     ...layoutFixturePlugins(),
   ],
 

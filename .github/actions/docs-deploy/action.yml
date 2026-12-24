@@ -2,8 +2,9 @@ name: Docs site deploy
 description: >-
   Build one profile, assert BLD-1 (published tree under the 1 GB Pages limit before upload, the
   deploy under the 10-minute Pages timeout after it) and publish it to GitHub Pages. Both
-  measurements land in the job summary. The calling job owns the environment, the permissions
-  (pages: write, id-token: write) and the checkout.
+  measurements land in the job summary, followed by a best-effort recent-deploy trend table
+  fetched with actions: read. The calling job owns the environment, the permissions (pages:
+  write, id-token: write, actions: read) and the checkout.
 
 inputs:
   profile:
@@ -20,7 +21,9 @@ runs:
   steps:
     - name: Start the deploy clock (BLD-1)
       shell: bash
-      run: echo "DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      run: |
+        echo "DEPLOY_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        echo "PUBLISH_RECORD=$RUNNER_TEMP/dbsync-publish-record.json" >> "$GITHUB_ENV"
 
     - uses: ./.github/actions/docs-setup
 
@@ -35,7 +38,7 @@ runs:
     - name: Published tree fits Pages (BLD-1)
       shell: bash
       working-directory: docs
-      run: node scripts/check-publish.mjs size "build/$PROFILE" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      run: node scripts/check-publish.mjs size "build/$PROFILE" --record "$PUBLISH_RECORD" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       env:
         PROFILE: ${{ inputs.profile }}
 
@@ -51,4 +54,6 @@ runs:
     - name: Deploy finished inside the Pages timeout (BLD-1)
       shell: bash
       working-directory: docs
-      run: node scripts/check-publish.mjs elapsed "$DEPLOY_STARTED" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      run: node scripts/check-publish.mjs elapsed "$DEPLOY_STARTED" --record "$PUBLISH_RECORD" --trend 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      env:
+        GITHUB_TOKEN: ${{ github.token }}

@@ -157,7 +157,7 @@ describe('build hygiene', () => {
     expect(config.markdown?.hooks?.onBrokenMarkdownLinks).toBe('throw');
   });
 
-  it('registers the CNAME, route-manifest, environment, security, i18n, inventory, CSS-prune, lazy-Prism and shared-code plugins', async () => {
+  it('registers the CNAME, route-manifest, environment, security, i18n, inventory, CSS-prune, lazy-Prism, shared-code and route-scope plugins', async () => {
     const config = await loadConfig('prod');
     const {default: chainData} = await import('../../plugins/chain-data');
     const {default: pagefindProse} = await import('../../plugins/pagefind-prose');
@@ -176,6 +176,7 @@ describe('build hygiene', () => {
     const {default: repositoryActivity} = await import('../../plugins/repository-activity');
     const {default: updatesPlugin} = await import('../../plugins/updates');
     const {default: sharedCodePlugin} = await import('../../plugins/shared-code');
+    const {default: routeScopePlugin} = await import('../../plugins/route-scope');
     const {default: metadataPlugin} = await import('../../plugins/metadata');
     const {default: schemaExplorer} = await import('../../plugins/schema-explorer');
     const {default: entitySearch} = await import('../../plugins/entity-search');
@@ -200,6 +201,7 @@ describe('build hygiene', () => {
       palettePlugin,
       cssPrunePlugin,
       sharedCodePlugin,
+      routeScopePlugin,
     ]);
   });
 
