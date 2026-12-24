@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 
 import {LAYOUT_URL, SITE_URL} from '../../playwright.config';
 
-import {smallTargets} from './audits';
+import {smallTargets, WCAG_TAGS} from './audits';
 
 /**
  * B34 — the responsive chrome and docs layout (NAV-1..4, CONTENT-3, DF-6, DF-7), run against the
@@ -236,9 +236,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
         for (const button of [sectionButton(page), pageButton(page)]) {
           if (await button.isVisible()) await button.click();
         }
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,

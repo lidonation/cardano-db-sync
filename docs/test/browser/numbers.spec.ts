@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 
-import {smallTargets} from './audits';
+import {smallTargets, WCAG_TAGS} from './audits';
 import {SITE_URL} from '../../playwright.config';
 
 const fixture = (state: string) => `${SITE_URL}__numbers/${state}`;
@@ -97,9 +97,7 @@ for (const palette of ['light', 'dark', 'cream', 'navy']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      const audit = await new AxeBuilder({page})
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const audit = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
       expect(audit.violations).toEqual([]);
     });
   }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 import {BUILT_HOME} from '../../playwright.built.config';
+import {WCAG_TAGS} from '../browser/audits';
 
 const manifest = JSON.parse(
   fs.readFileSync(path.resolve('config/route-manifest.json'), 'utf8'),
@@ -56,12 +57,7 @@ for (const width of [320, 1440]) {
       ),
     ).toBe(false);
     expect(
-      (
-        await new AxeBuilder({page})
-          .include('main')
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({page}).include('main').withTags(WCAG_TAGS).analyze()).violations,
     ).toEqual([]);
   });
 }

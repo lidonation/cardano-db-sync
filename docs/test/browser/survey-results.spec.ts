@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 
 import {SITE_URL} from '../../playwright.config';
 
-import {openPalette, smallTargets} from './audits';
+import {openPalette, smallTargets, WCAG_TAGS} from './audits';
 
 /**
  * B44-f — the survey results dashboard in a browser: reflow at every tier, 44px targets,
@@ -72,9 +72,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
     for (const width of [375, 1440]) {
       test(`${palette} at ${width}px`, async ({page}) => {
         await open(page, width, palette);
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,
@@ -100,10 +98,7 @@ test.describe('populated dashboard', () => {
         await region.focus();
         await expect(region).toBeFocused();
       }
-      expect(
-        (await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze())
-          .violations,
-      ).toEqual([]);
+      expect((await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
     });
   }
 });

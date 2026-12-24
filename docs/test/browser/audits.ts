@@ -1,5 +1,8 @@
 import {expect, type Page} from '@playwright/test';
 
+/** The axe tags for WCAG 2.0, 2.1 and 2.2 at A and AA, as `wcag-conformance.md` cites them. */
+export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
 /**
  * Every interactive element outside running prose, at least 44×44 CSS px (NAV-4, DF-6). Inline
  * links in a sentence are exempt (WCAG 2.5.8 "inline"); hidden and off-screen controls (the skip

@@ -4,7 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {SITE_URL} from '../../playwright.config';
 import {faqSections, guideUrl} from '../../src/faq/questions';
 
-import {openPalette, smallTargets} from './audits';
+import {openPalette, smallTargets, WCAG_TAGS} from './audits';
 
 /**
  * B44-c — the FAQ page in a browser: reflow at every tier, 44px targets, WCAG 2.2 AA in four
@@ -128,9 +128,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
       test(`${palette} at ${width}px`, async ({page}) => {
         await open(page, width, palette);
         await openAll(page);
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,

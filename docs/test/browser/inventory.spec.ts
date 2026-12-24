@@ -4,6 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 import {INVENTORY, THEME_WORDS, shownStates} from '../../src/components/inventory';
 import {INVENTORY_URL} from '../../playwright.config';
 import {contrast} from './contrast';
+import {WCAG_TAGS} from './audits';
 
 /**
  * B29 — the component inventory, audited in a browser (THM-5, THM-6, FLOOR-4, FLOOR-5, DF-2,
@@ -102,7 +103,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
         await open(page, palette, width);
         const results = await new AxeBuilder({page})
           .include('#inventory')
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .withTags(WCAG_TAGS)
           .analyze();
         // Axe marks absolute pseudo-surfaces incomplete. Hexagon Button fills
         // are measured below. The closed theme plate is measured here, not skipped.

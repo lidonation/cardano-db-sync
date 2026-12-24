@@ -6,6 +6,7 @@ import {SURFACES, NAVBAR_MENU, FOOTER_MENU} from '../../src/data/surfaces';
 import {LOCALES} from '../../config/i18n';
 import {PROFILES, type ProfileName} from '../../config/profiles';
 import {PALETTES, type Palette} from '../../src/lib/palette';
+import {WCAG_TAGS} from '../browser/audits';
 
 /** Functional chrome only. Full published-route recordings live outside the repository. */
 const ROUTES = ['', 'docs/intro/', 'updates/', '404.html'] as const;
@@ -334,9 +335,7 @@ for (const route of CHROME_ROUTES) {
       await open(page, route, palette);
       await tabThrough(page);
       await labelInName(page);
-      const results = await new AxeBuilder({page})
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
       expect(results.violations).toEqual([]);
     });
   }

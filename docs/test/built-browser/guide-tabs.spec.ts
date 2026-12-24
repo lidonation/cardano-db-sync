@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {WCAG_TAGS} from '../browser/audits';
 
 test('installation methods support roving keyboard focus and activate panels', async ({page}) => {
   await page.goto('docs/guides/installation/');
@@ -78,10 +79,7 @@ for (const guide of [
 ]) {
   test(`${guide} guide has no WCAG A/AA violations`, async ({page}) => {
     await page.goto(`docs/guides/${guide}/`);
-    const result = await new AxeBuilder({page})
-      .include('main')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
+    const result = await new AxeBuilder({page}).include('main').withTags(WCAG_TAGS).analyze();
     expect(result.violations).toEqual([]);
   });
 }

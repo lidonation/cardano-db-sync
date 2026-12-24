@@ -7,7 +7,7 @@ import {SAMPLE_QUERIES} from '../../src/data/sample-queries';
 import {releaseFacts} from '../../src/data/release-facts';
 import {SURFACES} from '../../src/data/surfaces';
 
-import {openPalette, smallTargets} from './audits';
+import {openPalette, smallTargets, WCAG_TAGS} from './audits';
 import {contrast, paintedBackground} from './contrast';
 
 /**
@@ -192,9 +192,7 @@ test.describe('axe, WCAG 2.2 AA', () => {
         await page
           .locator('details')
           .evaluateAll((items) => items.forEach((item) => item.setAttribute('open', '')));
-        const results = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const results = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         const found = results.violations.flatMap((violation) =>
           violation.nodes.map(
             (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary}`,
