@@ -326,6 +326,27 @@ jobs:
         shell: bash
         run: node scripts/check-asset-budget.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # B37: only the browser is in the pinned container, started by the script, so this needs Docker
+  # but no `playwright install`.
+  page-matrix:
+    name: Axe and visual matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the updates feed reads git history
+      - uses: ./.github/actions/docs-setup
+      - name: Pages × palettes × breakpoints (BLD-2, BLD-4, A11Y-1, FLOOR-1, FLOOR-2)
+        run: npm run test:matrix
+      # Holds expected, actual and diff images for each failing cell.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-matrix-results
+          path: docs/test-results/
+          retention-days: 7
+
   gate:
     name: Docs CI gate
     if: always()
@@ -335,6 +356,7 @@ jobs:
         static-analysis,
         doc-parity,
         unit-tests,
+        page-matrix,
         build,
         links,
         asset-budget,

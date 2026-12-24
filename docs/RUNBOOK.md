@@ -231,6 +231,29 @@ for real-browser indexing, identifier, version-isolation, CSP and reproducibilit
 After building both profiles, run `npm run test:pagefind:profiles` to query their actual indexes
 under the emitted CSP in all five locales.
 
+## Page matrix (B37)
+
+`npm run test:matrix` checks eight pages in four palettes at 375, 1024 and 1440 px: 96 cells. Each
+cell runs axe (WCAG 2.2 A and AA), measures every visible text node and placeholder against the
+surface it is painted on (FLOOR-1, FLOOR-2), and compares a 900 px high screenshot with
+`test/matrix/baselines/<page>/<palette>-<width>.png`. `Docs CI gate` requires it.
+
+It needs Docker. The browser runs in the Playwright image pinned by digest in
+`scripts/visual-matrix.mjs`; change that digest in the same commit as `@playwright/test`, then
+redraw the baselines. The image is `linux/amd64` everywhere, so an arm64 host emulates it.
+
+After an intended visual change:
+
+1. Run `npm run test:matrix -- --update-snapshots`. Add `-g landing` to redraw one page.
+2. Look at every changed image before committing it with the change that caused it.
+
+Without Docker, take the `*-actual.png` files from the failed job's `page-matrix-results` artifact.
+
+The matrix builds the English developer profile with fixture activity and roadmap data. Numbers,
+updates and survey results come from the development server's fixture routes, because their
+committed data changes on a schedule. Add new pages to `PAGES` in `test/matrix/matrix.spec.ts`; the
+search overlay (B31), a survey step (B32) and a config wizard step (B33) are still missing.
+
 ## Fork-only balanced Blacksmith CI
 
 This is **fork-specific CI**. Do not include these workflows, selectors, tests or
