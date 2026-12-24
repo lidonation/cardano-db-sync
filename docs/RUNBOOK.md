@@ -17,7 +17,7 @@ Both deploy jobs live in `.github/workflows/docs-site.yml`, run on a push after 
 gate** passes, and never on a pull request or any other branch. Each asserts BLD-1: the published
 tree is measured against the 1 GB Pages limit before upload, and the deploy against the 10-minute
 Pages timeout after it. Both figures land in the job summary, followed by a deploy budget trend
-table: the current run's size and timing plus up to five recent completed runs on the same branch,
+table: the current run's size and timing plus up to five recent runs that deployed on the same branch,
 fetched through the Actions API with the job's `actions: read` permission. The trend lookup is
 best-effort — no token, an offline runner or an API failure leaves the gate result unchanged and
 the summary says why the history is unavailable.
@@ -162,7 +162,10 @@ file and module when:
 
 The check reads build output only and changes no emitted bytes; it runs for both profiles and
 every locale. `test/unit/route-scope.test.ts` proves detection with synthetic leaking fixtures
-and a real webpack compilation, and the live build fails if the assertion is broken.
+and a real webpack compilation. The build also fails when an entrypoint has no chunks in the
+manifest or no survey module was captured, so moved sources cannot switch the check off. No page
+imports the search client until the search UI (B31) lands; until then the search rule has nothing
+to match. Chunks a route imports lazily, the 404 page's included, are not checked.
 
 ### Weekly repository activity refresh (B52)
 
