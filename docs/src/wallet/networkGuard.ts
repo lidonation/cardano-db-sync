@@ -38,7 +38,7 @@ export class WalletNetworkMismatchError extends Error {
 
   constructor(
     readonly expected: CardanoNetwork,
-    /** What the wallet returned. CIP-30 promises a number; a wallet that breaks that is rejected. */
+    /** Id from the wallet or one of its addresses; anything but the expected number is rejected. */
     readonly actualId: unknown,
   ) {
     super(
@@ -62,6 +62,30 @@ export async function assertWalletNetwork(
   network: CardanoNetwork,
 ): Promise<void> {
   const actualId: unknown = await api.getNetworkId();
+  if (actualId !== CIP30_NETWORK_ID[network]) {
+    throw new WalletNetworkMismatchError(network, actualId);
+  }
+}
+
+/**
+ * The network id in a CIP-19 address header: high nibble is the type, low nibble the network.
+ * Only Shelley payment (0-7) and reward (14-15) addresses carry one; Byron (8) and reserved types
+ * do not.
+ */
+function addressNetworkId(addressHex: string): number | undefined {
+  const header = Number.parseInt(addressHex.slice(0, 2), 16);
+  const type = header >> 4;
+  return type <= 7 || type >= 14 ? header & 0x0f : undefined;
+}
+
+/**
+ * Throws {@link WalletNetworkMismatchError} unless the address itself belongs to the build's
+ * network. `getNetworkId()` is only what the wallet says about itself at that moment; this checks
+ * the data the transaction is built from. Expects validated hex. Like CIP-30, a header cannot tell
+ * preview from preprod.
+ */
+export function assertAddressNetwork(addressHex: string, network: CardanoNetwork): void {
+  const actualId = addressNetworkId(addressHex);
   if (actualId !== CIP30_NETWORK_ID[network]) {
     throw new WalletNetworkMismatchError(network, actualId);
   }

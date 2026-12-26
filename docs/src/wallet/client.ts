@@ -1,10 +1,20 @@
 import type {CardanoNetwork} from '../../config/profiles';
-import {assertWalletNetwork} from './networkGuard';
-import type {Cip30SurveyApi, SurveyTransaction, WalletInfo, WalletSession} from './types';
+import {
+  assertAddressNetwork,
+  assertWalletNetwork,
+  WalletNetworkMismatchError,
+} from './networkGuard';
+import type {
+  Cip30SurveyApi,
+  SurveyTransaction,
+  WalletErrorCode,
+  WalletInfo,
+  WalletSession,
+} from './types';
 
 export class WalletError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: WalletErrorCode,
     message: string,
   ) {
     super(message);
@@ -14,6 +24,8 @@ export class WalletError extends Error {
 
 // CIP-30 specifies `1`; deployed bridges also use semver strings. In particular the
 // Cardano JS SDK Cip30Wallet reports `0.1.0`. Methods are still validated after enable.
+const API_VERSIONS: readonly string[] = ['1', '1.0.0', '0.1.0'];
+
 interface Provider {
   name: string;
   apiVersion: string;
@@ -41,7 +53,7 @@ function providerAt(registry: unknown, id: string): Provider | undefined {
     const {apiVersion, name, enable} = provider;
     if (
       typeof apiVersion === 'string' &&
-      ['1', '1.0.0', '0.1.0'].includes(apiVersion) &&
+      API_VERSIONS.includes(apiVersion) &&
       typeof name === 'string' &&
       name.trim() !== '' &&
       typeof enable === 'function'
@@ -90,11 +102,20 @@ function hexList(value: unknown): value is string[] {
   return Array.isArray(value) && Array.from(value).every(hex);
 }
 
-/** Normalize untrusted wallet errors; never render their info/HTML or log private wallet data. */
-async function call<T>(code: string, message: string, action: () => Promise<T>): Promise<T> {
+/**
+ * Normalize untrusted wallet errors; never render their info/HTML or log private wallet data.
+ * Our own network block passes through: the builder also checks the network, and the person must be
+ * told to switch networks, not to review their answers.
+ */
+async function call<T>(
+  code: WalletErrorCode,
+  message: string,
+  action: () => Promise<T>,
+): Promise<T> {
   try {
     return await action();
-  } catch {
+  } catch (error) {
+    if (error instanceof WalletNetworkMismatchError) throw error;
     throw new WalletError(code, message);
   }
 }
@@ -197,6 +218,8 @@ export async function connectWallet(
             'Your wallet returned invalid transaction inputs. Connect again or choose another wallet.',
           );
         }
+        for (const address of [changeAddress, ...rewardAddresses])
+          assertAddressNetwork(address, network);
         const unsigned = await call(
           'WALLET_BUILD_FAILED',
           'The survey transaction could not be constructed. Connect again and review your answers.',
