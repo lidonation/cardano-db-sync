@@ -18,7 +18,8 @@ rule is enforced by a gate in CI; this page says why, so nobody undoes one as a 
   server; static hosting has none.
 - Only the survey route may ever relax the policy, and only by adding `chrome-extension:` or
   `moz-extension:` to `script-src`, if SEC-7's per-wallet check shows a wallet needs it
-  (`SURVEY_SCRIPT_RELAXATION` in `plugins/security`). No other route can be loosened.
+  (`SURVEY_SCRIPT_RELAXATION` in `plugins/security`). No other route can be loosened. The seven
+  wallets measured in Chromium did not need it, so none is granted (`src/wallet/README.md`).
 - **Before granting that relaxation:** a meta policy belongs to the page a visit starts on, and
   Docusaurus moves between pages client-side. A visitor who reaches the survey by a link keeps the
   strict policy, so the wallet stays blocked; one who lands on the survey and then follows a link
