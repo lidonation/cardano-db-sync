@@ -70,9 +70,9 @@ export async function assertWalletNetwork(
 /**
  * The network id in a CIP-19 address header: high nibble is the type, low nibble the network.
  * Only Shelley payment (0-7) and reward (14-15) addresses carry one; Byron (8) and reserved types
- * do not.
+ * do not. Expects validated hex.
  */
-function addressNetworkId(addressHex: string): number | undefined {
+export function addressNetworkId(addressHex: string): number | undefined {
   const header = Number.parseInt(addressHex.slice(0, 2), 16);
   const type = header >> 4;
   return type <= 7 || type >= 14 ? header & 0x0f : undefined;

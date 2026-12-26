@@ -15,6 +15,7 @@ export interface Cip30SurveyApi extends Cip30NetworkApi {
  * completeness. A wrong network is `WalletNetworkMismatchError` (`WALLET_NETWORK_MISMATCH`).
  */
 export type WalletErrorCode =
+  | 'WALLET_ADDRESS_UNSUPPORTED'
   | 'WALLET_ASSEMBLY_FAILED'
   | 'WALLET_BUILD_FAILED'
   | 'WALLET_BUSY'

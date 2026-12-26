@@ -257,6 +257,27 @@ describe('ENV-2 guarded transaction pipeline (R2, R4)', () => {
     },
   );
 
+  it.each([
+    ['Byron', 'change', '82d818'],
+    ['Byron', 'reward', '82d818'],
+    ['reserved-type', 'change', '90aa'],
+  ] as const)(
+    'blocks a %s %s address without telling the person to switch networks',
+    async (_type, kind, address) => {
+      const f = fixture();
+      if (kind === 'change') f.api.getChangeAddress.mockResolvedValue(address);
+      else f.api.getRewardAddresses.mockResolvedValue([address]);
+      const session = await connectWallet('example', 'preview', f.registry);
+      const error = await session.signAndSubmit(f.transaction).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WalletError);
+      expect(error).toMatchObject({code: 'WALLET_ADDRESS_UNSUPPORTED'});
+      expect((error as Error).message).not.toMatch(/network/i);
+      expect(f.transaction.build).not.toHaveBeenCalled();
+      expect(f.api.signTx).not.toHaveBeenCalled();
+      expect(f.api.submitTx).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['build', 'assemble'] as const)(
     'keeps the named network block when %s detects the mismatch',
     async (stage) => {

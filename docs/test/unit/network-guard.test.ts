@@ -86,21 +86,23 @@ describe('ENV-2: address network guard', () => {
     },
   );
 
-  // Byron (0x82), CBOR-wrapped bytes (0x58) and reserved types carry no usable network id. 0x80 and
-  // 0x81 would look like a match if only the low nibble were read.
-  it.each(['82', '80', '81', '58', '90', 'd1'])(
+  // Byron (0x82) and reserved types carry no network id. 0x80 and 0x81 would look like a match if
+  // only the low nibble were read.
+  it.each(['82', '80', '81', '90', 'd1'])(
     'fails closed on header %s without naming a network it cannot know',
     (header) => {
       for (const network of ['preview', 'mainnet'] as const)
         expect(() => assertAddressNetwork(`${header}aa`, network)).toThrow(
-          WalletNetworkMismatchError,
+          /connected to a network it could not identify/,
         );
     },
   );
 
-  it('describes an address without a network id as unidentified', () => {
-    expect(() => assertAddressNetwork('82d818', 'mainnet')).toThrow(
-      /connected to a network it could not identify/,
-    );
+  // An address left in its CBOR byte-string wrapper (0x58) reads as a pointer address on network 8.
+  it('fails closed on a CBOR-wrapped address', () => {
+    for (const network of ['preview', 'mainnet'] as const)
+      expect(() => assertAddressNetwork('581d60aa', network)).toThrow(
+        /an unknown network \(id 8\)/,
+      );
   });
 });

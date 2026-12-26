@@ -1,5 +1,6 @@
 import type {CardanoNetwork} from '../../config/profiles';
 import {
+  addressNetworkId,
   assertAddressNetwork,
   assertWalletNetwork,
   WalletNetworkMismatchError,
@@ -215,8 +216,16 @@ export async function connectWallet(
             'Your wallet returned invalid transaction inputs. Connect again or choose another wallet.',
           );
         }
-        for (const address of [changeAddress, ...rewardAddresses])
+        for (const address of [changeAddress, ...rewardAddresses]) {
+          // Switching networks cannot fix an address that names none, so do not advise it.
+          if (addressNetworkId(address) === undefined) {
+            throw new WalletError(
+              'WALLET_ADDRESS_UNSUPPORTED',
+              'Your wallet returned an address type this site does not support, such as a Byron address. Switch to a Shelley account or choose another wallet, then connect again.',
+            );
+          }
           assertAddressNetwork(address, network);
+        }
         const unsigned = await call(
           'WALLET_BUILD_FAILED',
           'The survey transaction could not be constructed. Connect again and review your answers.',
