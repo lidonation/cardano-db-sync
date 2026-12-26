@@ -42,6 +42,9 @@ Do not add `integrity` attributes without revisiting SEC-4 in the specification 
 - `npm run check:audit` runs `npm audit` over the whole tree. A high or critical advisory fails CI
   unless `config/audit-allowlist.json` accepts it with a reason and an expiry date. An expired entry,
   or one npm no longer reports, fails too, so exceptions leave as soon as the fix lands.
+- `overrides` in `package.json` forces a fixed version of a transitive package whose parent still asks
+  for a vulnerable one. Entries are exact versions too (`check:deps`). `websocket-driver` is there
+  because `sockjs`, used by the development server, asks for 0.7; remove it once `sockjs` accepts 0.8.
 - Dependabot opens update PRs (`.github/dependabot.yml`). A human reviews each one; nothing
   auto-merges.
 - **The survey route's money path is review-gated (SEC-6).** Any package taking part in CBOR

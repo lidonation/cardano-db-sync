@@ -32,6 +32,13 @@ describe('SEC-5 pins', () => {
     },
   );
 
+  it('checks overrides, including ones nested under a parent', () => {
+    const overrides = {ws: '8.23.4', react: '$react', sockjs: {'.': '0.3.24', uuid: '^11.0.0'}};
+    expect(messages(pinProblems({...PKG, overrides}, NPMRC, LOCK))).toEqual([
+      'SEC-5 overrides.sockjs.uuid is "^11.0.0", not an exact version',
+    ]);
+  });
+
   it('needs save-exact and a lockfile with a packages map', () => {
     expect(messages(pinProblems(PKG, '', null))).toEqual([
       'SEC-5 .npmrc does not set save-exact=true',

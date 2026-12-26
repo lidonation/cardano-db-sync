@@ -28,7 +28,7 @@
     {
       "id": "GHSA-42h4-gpjh-8xhf",
       "package": "domutils",
-      "reason": "domutils@3 via cheerio and domutils@2 via html-webpack-plugin's renderkid; the fix is 4.1.0, a major the advisory states cheerio 1.2.0 does not work with. Quadratic CPU use needs a hostile, very large document. Inputs are this repository's own pages plus the size-limited GitHub roadmap page, so the worst case is a slow build. Build and test time only, never shipped to the browser.",
+      "reason": "domutils@3 via cheerio and domutils@2 via html-webpack-plugin's renderkid; the fix is 4.1.0, a major the advisory states cheerio 1.2.0 does not work with. Quadratic CPU use needs a hostile, very large document. removeSubsets() is slow only when a query starts from many nodes. The one external page, the GitHub roadmap board, is queried from the document root alone (plugins/roadmap/source.ts); every other input is this repository's own pages, so the worst case is a slow build. Build and test time only, never shipped to the browser.",
       "expires": "2027-01-26"
     },
     {
