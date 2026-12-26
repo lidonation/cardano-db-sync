@@ -25,6 +25,9 @@ export const BUILT_HOME = `http://127.0.0.1:${PORT}${PROFILES[profile].baseUrl}`
 
 /** Real static output: all locales and the exact CSP-hashed scripts, before hydration. */
 export default defineConfig({
+  // On pull requests the diff capture runs `git fetch --depth=1`, which makes a full clone shallow
+  // and stops the updates plugin from reading history.
+  captureGitInfo: {diff: false},
   testDir: 'test/built-browser',
   // Prism runs against its own temporary built fixture, not the published scaffold.
   testIgnore: '**/prism.spec.ts',

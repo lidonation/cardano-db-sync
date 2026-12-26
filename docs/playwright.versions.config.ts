@@ -9,6 +9,9 @@ if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) {
 export const VERSION_HOME = `http://127.0.0.1:${PORT}${PROFILES.dev.baseUrl}`;
 
 export default defineConfig({
+  // On pull requests the diff capture runs `git fetch --depth=1`, which makes a full clone shallow
+  // and stops the updates plugin from reading history.
+  captureGitInfo: {diff: false},
   testDir: 'test/version-browser',
   fullyParallel: true,
   workers: 2,

@@ -21,6 +21,9 @@ export const INVENTORY_URL = `${SITE_URL}${INVENTORY_PATH}`;
 export const LAYOUT_URL = `${SITE_URL}${LAYOUT_FIXTURE_PATH}`;
 
 export default defineConfig({
+  // On pull requests the diff capture runs `git fetch --depth=1`, which makes a full clone shallow
+  // and stops the updates plugin from reading history.
+  captureGitInfo: {diff: false},
   testDir: 'test/browser',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
