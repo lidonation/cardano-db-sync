@@ -9,8 +9,12 @@ here: B32 owns the designed form, localized status copy and focus/error presenta
 - Pass `customFields.profile.network` from Docusaurus to `connectWallet`. Never take the expected
   network from a selector, URL, browser storage or the wallet itself.
 - Call `discoverWallets()` when the person opens or refreshes their wallet list. It reads
-  `window.cardano` at call time, not module initialization. It lists CIP-30 candidates reporting API version `1`, `1.0.0` or `0.1.0`; discovery does not enable a wallet or certify compatibility. Render names as text,
-  never HTML. Wallet-supplied icons are deliberately not returned or loaded.
+  `window.cardano` at call time, not module initialization. Any CIP-30 wallet the person has
+  installed is supported: there is no wallet allowlist. An entry is listed when it has a name, a
+  non-empty `apiVersion` and an `enable` function. Discovery does not enable a wallet or certify it.
+  Render names as text, never HTML. Wallet-supplied icons are deliberately not returned or loaded.
+- One wallet can appear under several ids: Yoroi injects `yoroi` and `secondfi` with the same name,
+  and Begin also injects a `nami` alias. Key the list by id, not by name.
 - Call `connectWallet(selectedId, network)` only after explicit selection. It enables that provider,
   validates the required API and checks its network. Store the resulting session in memory only.
 - Call `session.signAndSubmit({build, assemble})` only on an explicit submit action. `build` receives
@@ -63,12 +67,37 @@ are **simulated**. It proves browser execution and network blocking under that p
 extension injection, valid CIP-179 CBOR, ledger acceptance or a preview end-to-end survey.
 The test route is intercepted by Playwright only and never enters either published profile.
 
-**SEC-7 status: NOT VERIFIED.** No supported-wallet/version matrix, real installed wallet profiles
-or disposable funded preview accounts were available for this implementation. No wallet is
-certified by discovery or by these mocks. Do not tick B25 or claim a passing SEC-7 spike from them.
-The production CSP remains strict; no extension-scheme relaxation has been granted.
+### SEC-7 status
 
-A release tester must complete this protocol for each wallet in the agreed support matrix:
+**Injection: verified in Chromium. Enable, network, signing and submission: not verified.**
+
+Measured 2026-12-26 with the real Chrome Web Store extensions, a clean browser profile for each,
+Chromium 141.0.7390.37 on macOS 27.3, and the preview and production builds of `07f9850e` with their
+CSP unmodified. Each wallet was checked on a direct load of `survey/results` and after client-side
+navigation from `docs/intro`. Results were the same in both builds and on both paths.
+
+| Wallet           | Version   | Injected ids        | `apiVersion`     | `window.cardano` present      | CSP violations |
+| ---------------- | --------- | ------------------- | ---------------- | ----------------------------- | -------------- |
+| Eternl           | 2.4.3.3   | `eternl`            | `0.1.0`          | yes                           | none           |
+| Lace             | 2.5.3     | `lace`              | `0.1.0`          | yes                           | none           |
+| VESPR            | 300.4.3.0 | `vespr`             | `0.1.0`          | yes                           | none           |
+| Yoroi (SecondFi) | 10.4.35   | `yoroi`, `secondfi` | `1`              | yes, once its connector is on | none           |
+| Typhon           | 3.2.38    | `typhoncip30`       | `0.1.0`          | yes                           | none           |
+| NuFi             | 37.0.0    | `nufi`              | `1.1.0`          | yes                           | none           |
+| Begin            | 2.6.3     | `begin`, `nami`     | `2.6.3`, `0.1.0` | yes                           | none           |
+
+- The same pages blocked an inline script, so the policy was enforced. A run with no extension found
+  no `window.cardano`.
+- **No CSP relaxation is needed in Chromium.** Lace declares a main-world content script. Eternl,
+  VESPR, Yoroi, Typhon and Begin append a `chrome-extension:` script to the page, and Chromium ran it
+  under `script-src 'self'`. NuFi's method was not identified from its bundle.
+- Yoroi's dApp connector is off in a fresh install and it injects nothing until it is turned on. The
+  measurement turned it on through the extension's own storage. Wallet help text should say so.
+- The seven wallets are a sample, not a support list. Firefox and Safari were not tested, and neither
+  were `enable`, `getNetworkId`, the network block, signing or submission with a real wallet: no
+  wallet was created or funded. Those stages are **blocked**, not passed.
+
+To finish SEC-7, or to check another wallet, a release tester completes this protocol:
 
 1. Record wallet name, extension store ID, wallet version, browser/version, OS, build commit,
    profile/network, tested URL, date and the exact CSP meta content. Use a clean profile and the
@@ -98,6 +127,6 @@ that route must accompany it. Do not loosen global CSP, allow inline scripts or 
 Protocol source: [CIP-30](https://cips.cardano.org/cip/CIP-0030), especially `enable`,
 `getNetworkId`, `APIError.AccountChange`, `signTx` and `submitTx`; site ENV-2, SEC-6, SEC-7, SEC-8.
 
-Version compatibility reference: [Cardano JS SDK Cip30Wallet](https://github.com/input-output-hk/cardano-js-sdk/blob/master/packages/dapp-connector/src/WalletApi/Cip30Wallet.ts)
-reports `0.1.0`; the CIP itself specifies `1`. These version strings select candidates only.
-The required methods and network are validated after explicit enable. New API versions need review.
+`apiVersion` does not select wallets. The CIP specifies `1`, but the wallets above report four
+different values and Begin reports its own app version. The required methods and the network are
+validated after explicit enable instead.
