@@ -8,7 +8,7 @@
  * rasterization is what differs between hosts. The container runs the locked playwright-core from
  * node_modules, so a package upgrade without the matching image fails at launch.
  */
-/* global fetch */
+/* global AbortSignal, fetch */
 import {execFileSync, spawnSync} from 'node:child_process';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -26,6 +26,9 @@ const SERVER_PORT = 3000;
 const docs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docker = (...args) =>
   execFileSync('docker', args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']}).trim();
+
+// Before the build, so a stopped Docker fails in a second rather than after it.
+docker('version', '--format', '{{.Server.Version}}');
 
 /** Outside docs/: the source gates scan the tree, and the link gate takes every build/ entry. */
 const site = mkdtempSync(path.join(tmpdir(), 'dbs-matrix-'));
@@ -74,7 +77,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exi
 const address = docker('port', container, `${SERVER_PORT}/tcp`).split('\n')[0];
 const deadline = Date.now() + 60_000;
 for (;;) {
-  const ready = await fetch(`http://${address}/`).then(
+  const ready = await fetch(`http://${address}/`, {signal: AbortSignal.timeout(5_000)}).then(
     () => true,
     () => false,
   );

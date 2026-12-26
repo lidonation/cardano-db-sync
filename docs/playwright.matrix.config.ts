@@ -52,7 +52,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `npx cross-env DOCS_PROFILE=dev docusaurus serve --dir '${site}' --port ${BUILT_PORT} --host 127.0.0.1 --no-open`,
+      command: `npx cross-env DOCS_PROFILE=dev docusaurus serve --dir "$DBS_MATRIX_SITE" --port ${BUILT_PORT} --host 127.0.0.1 --no-open`,
       url: BUILT_URL,
     },
     {
