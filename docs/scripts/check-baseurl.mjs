@@ -40,7 +40,6 @@ const SCAN_EXTENSIONS = new Set([
 const ALLOWLIST = new Map([
   ['config/profiles.ts', 'the single origin for every profile value (ENV-1)'],
   ['scripts/check-baseurl.mjs', 'this gate has to name what it looks for'],
-  ['SPECIFICATION.md', 'normative planning document, not shipped source'],
   ['DESIGN.md', 'design reference, not shipped source'],
   ['RUNBOOK.md', 'operations runbook: names the hosts the Pages settings must hold, not shipped'],
   ['package-lock.json', 'generated dependency lockfile'],
