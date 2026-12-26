@@ -117,6 +117,9 @@
     "unified": "11.0.5",
     "vitest": "5.0.3"
   },
+  "overrides": {
+    "websocket-driver": "0.8.3"
+  },
   "browserslist": {
     "production": [
       ">0.5%",
