@@ -12,11 +12,8 @@ export class WalletError extends Error {
   }
 }
 
-// CIP-30 specifies `1`; deployed bridges also use semver strings. In particular the
-// Cardano JS SDK Cip30Wallet reports `0.1.0`. Methods are still validated after enable.
 interface Provider {
   name: string;
-  apiVersion: string;
   enable(): Promise<unknown>;
 }
 
@@ -39,14 +36,16 @@ function providerAt(registry: unknown, id: string): Provider | undefined {
     if (!record(provider)) return;
     // Snapshot extension getters once, inside the boundary, including the method receiver.
     const {apiVersion, name, enable} = provider;
+    // CIP-30 requires apiVersion, but shipping wallets disagree on its value (`1`, `0.1.0`,
+    // `1.1.0`, even their own app version), so it cannot select. Methods are checked after enable.
     if (
       typeof apiVersion === 'string' &&
-      ['1', '1.0.0', '0.1.0'].includes(apiVersion) &&
+      apiVersion.trim() !== '' &&
       typeof name === 'string' &&
       name.trim() !== '' &&
       typeof enable === 'function'
     ) {
-      return {apiVersion, name, enable: (enable as Provider['enable']).bind(provider)};
+      return {name, enable: (enable as Provider['enable']).bind(provider)};
     }
   } catch {
     return;

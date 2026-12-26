@@ -37,14 +37,16 @@ describe('CIP-30 discovery and connection (R1)', () => {
         ...f.registry,
         junk: {},
         enable: () => {},
-        v2: {...f.provider, apiVersion: '2'},
+        unversioned: {...f.provider, apiVersion: undefined},
+        blankVersion: {...f.provider, apiVersion: ' '},
       }),
     ).toEqual([{id: 'example', name: 'Example wallet'}]);
     expect(f.provider.enable).not.toHaveBeenCalled();
     expect(discoverWallets(null)).toEqual([]);
   });
 
-  it.each(['1', '1.0.0', '0.1.0'])(
+  // Reported by shipping bridges (SEC-7 spike): Yoroi, Eternl/Lace/VESPR/Typhon, NuFi, Begin.
+  it.each(['1', '0.1.0', '1.1.0', '2.6.3'])(
     'discovers and enables a CIP-30 bridge reporting %s',
     async (apiVersion) => {
       const f = fixture();
@@ -73,7 +75,7 @@ describe('CIP-30 discovery and connection (R1)', () => {
       });
     }
     await expect(
-      connectWallet('example', 'preview', {example: {...f.provider, apiVersion: '2'}}),
+      connectWallet('example', 'preview', {example: {...f.provider, apiVersion: undefined}}),
     ).rejects.toMatchObject({code: 'WALLET_UNAVAILABLE'});
     expect(f.provider.enable).not.toHaveBeenCalled();
   });
