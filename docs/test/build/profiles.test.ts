@@ -10,6 +10,8 @@ import {DEFAULT_LOCALE, LOCALES} from '../../config/i18n';
 import {PROFILES} from '../../config/profiles';
 import {PALETTE_BOOTSTRAP} from '../../src/lib/palette';
 import {inlineScripts} from '../../plugins/security';
+import {readUpdates} from '../../plugins/updates/history';
+import {selectEntries} from '../../src/updates/model';
 import {faqPageProblems} from '../../scripts/lib/faq-jsonld.mjs';
 import {localeSites, measure} from '../../scripts/check-asset-budget.mjs';
 
@@ -347,6 +349,12 @@ describe('the FAQ page carries FAQPage JSON-LD that matches it (META-2, B44-c)',
 });
 
 describe('Updates page and fixture isolation (B44-d, VER-5, A11Y-18)', () => {
+  // The page opens on the seven days before HEAD, which hold no entry after a quiet week.
+  let thisWeek: string[];
+  beforeAll(() => {
+    const feed = readUpdates(process.env.UPDATES_CHECKOUT || path.join(DOCS_ROOT, '..'));
+    thisWeek = selectEntries(feed, 'week', {from: '', to: ''}).map((entry) => entry.url);
+  });
   for (const profile of ['dev', 'prod'] as const) {
     for (const locale of LOCALES) {
       it(`emits the shared git Updates dataset and feed discovery in ${profile} ${locale}`, async () => {
@@ -377,7 +385,7 @@ describe('Updates page and fixture isolation (B44-d, VER-5, A11Y-18)', () => {
         const visible = page('main ul li a')
           .map((_, node) => page(node).attr('href'))
           .get();
-        expect(visible.length).toBeGreaterThan(0);
+        expect(visible).toEqual(thisWeek);
         const links = rss('item > link')
           .map((_, node) => rss(node).text())
           .get();
