@@ -53,13 +53,98 @@ responsible for proving the committed Haddock artifact matches the Haskell sourc
 ### Upstream (`IntersectMBO/cardano-db-sync`), at cutover (B48)
 
 - **Pages → Source:** GitHub Actions. **Custom domain:** `dbsync.cardano.intersectmbo.org`, with
-  "Enforce HTTPS" on once the certificate is issued. The production build also emits `CNAME`.
+  "Enforce HTTPS" on once the certificate is issued. The build also emits a `CNAME` file, but Pages
+  ignores that file for sites deployed by a workflow: only this setting attaches the domain.
 - **Environments → `production`:**
   - **Required reviewers:** the maintainers who approve production deploys. A deploy waits for one
     of them.
   - **Deployment branches and tags:** selected branches, one rule, `master`.
-- DNS: a `CNAME` record for `dbsync.cardano.intersectmbo.org` pointing at `intersectmbo.github.io`.
-  The sequence is B48's to rehearse.
+- **DNS:** a `CNAME` record for `dbsync.cardano.intersectmbo.org` pointing at
+  `intersectmbo.github.io`, with no path and no repository name.
+
+Apply them in the order given in [Production go-live](#production-go-live).
+
+## Production go-live
+
+Every step needs an owner and has a check. Do not start a step until the one before it passes. The
+order matters in two places:
+
+- **The `production` environment exists before the site is merged.** GitHub creates a missing
+  environment, with no protection, the first time a job names it. Merging first would deploy
+  without an approval.
+- **The domain is set in Pages before DNS points at Pages.** In the other order, another GitHub user
+  can claim the host name in between.
+
+| #   | Who                 | Step                                                                                                                                      | Check                                                                                           |
+| --- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1   | Repository admin    | Create the `production` environment with its required reviewers and the `master` rule                                                     | `gh api repos/IntersectMBO/cardano-db-sync/environments/production` lists both protection rules |
+| 2   | Repository admin    | Set Pages source to GitHub Actions                                                                                                        | `gh api repos/IntersectMBO/cardano-db-sync/pages` reports `"build_type": "workflow"`            |
+| 3   | Organization owner  | Verify `cardano.intersectmbo.org` in the organization's Pages settings. DNS admin adds the `TXT` record GitHub shows and keeps it         | GitHub marks the domain verified                                                                |
+| 4   | Repository admin    | Set the Pages custom domain to `dbsync.cardano.intersectmbo.org`                                                                          | the `pages` API reports it as `cname`                                                           |
+| 5   | Maintainer          | Merge the site                                                                                                                            | **Docs CI gate** passes on `master` and **Deploy production site to Pages** waits for review    |
+| 6   | Production reviewer | Approve the deploy                                                                                                                        | the job is green; its summary shows size and time inside the limits                             |
+| 7   | DNS admin           | Add the `CNAME` record with a TTL of 300 seconds                                                                                          | `dig +short CNAME dbsync.cardano.intersectmbo.org` answers `intersectmbo.github.io.`            |
+| 8   | Repository admin    | Wait for the certificate, then turn on Enforce HTTPS                                                                                      | `curl -sI http://dbsync.cardano.intersectmbo.org/` redirects to `https://`, which answers 200   |
+| 9   | Maintainer          | Smoke check: home page in all five locales, one guide, the schema explorer, an unknown path (404), `robots.txt`, `sitemap.xml`, `/survey` | no console errors; the canonical link names the production host                                 |
+| 10  | DNS admin           | Raise the TTL to its normal value after a day without trouble                                                                             | `dig` shows the new TTL                                                                         |
+
+Step 3 names `cardano.intersectmbo.org` on purpose. GitHub's verification covers a domain and its
+immediate subdomains, so verifying `intersectmbo.org` would leave `dbsync.cardano` uncovered. DNS
+changes can take up to 24 hours to propagate. If `intersectmbo.org` ever gains `CAA` records, one of
+them must allow `letsencrypt.org` or the certificate cannot be issued.
+
+### What starts by itself after the merge
+
+Scheduled workflows run from the default branch, so merging switches these on. Decide on each one
+before step 5; **Actions → the workflow → Disable workflow** holds one back.
+
+| Workflow            | Needs                                                                                    | Without it                                   |
+| ------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Chain refresh       | permission to push its two snapshot files to `master`                                    | the run fails and opens an `ops-alert` issue |
+| Survey tally        | a reviewed survey reference and provider key ([tally runbook](scripts/survey/README.md)) | publishes inactive aggregates                |
+| Translation sync    | `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN`                                        | skips                                        |
+| External link check | nothing                                                                                  | not applicable                               |
+
+### Rolling back
+
+- **Bad content or a broken page:** revert the commit on `master` and approve the resulting deploy.
+- **The site must come down:** remove the DNS record first, wait out its TTL, then clear the custom
+  domain in Pages. Clearing the domain first leaves the host name open to a takeover. Keep the
+  verification `TXT` record in place throughout.
+
+### Privacy posture
+
+Facts for whoever decides whether the site needs an imprint or a privacy notice (German is a launch
+language). That is a legal decision for Intersect and is **not made here**.
+
+- The site has no analytics, no accounts and no forms that send data to a server. Pages load
+  scripts, styles, fonts and images from their own origin only, and the Content-Security-Policy
+  enforces it ([security baseline](SECURITY.md)).
+- GitHub hosts the site and receives visitors' IP addresses as part of serving it.
+- The Ecosystem page publishes contributors' GitHub logins and avatars, plus country totals taken
+  from public GitHub profiles. A removal request needs an owner.
+- Survey answers are public, permanent blockchain transactions. They cannot be erased.
+- No page carries an imprint or privacy notice today.
+
+## Survey key custody
+
+The mainnet survey is owned by a native script that needs three of five signatures (SUR-8). The
+script hash is the owner, so the five people cannot change once the survey is published. They must
+be named and have accepted before the survey is signed (B39).
+
+- **What the keys do.** They sign the survey definition once. After that, their only power is to
+  cancel it, which tells every tool to discard all of its responses, permanently. That power lasts
+  until the survey ends at epoch 2000, around 2045 (SUR-31).
+- **Losing keys is survivable.** With fewer than three left the survey keeps running and a second
+  version can replace it. Only cancellation becomes impossible.
+- **Leaking keys is not.** Three leaked keys can void every response collected. If one leaks, tell
+  the other holders at once: the key cannot be revoked or replaced.
+- **Storage.** Each holder generates their own key offline and keeps it offline, with a backup in a
+  second place. No key goes into a GitHub secret, a build machine, a chat or this repository
+  (SUR-9). No one holds two keys or keeps another holder's backup.
+- **Yearly check.** Each holder confirms that they can still reach their key, without exposing it.
+  Record the date and the number of reachable keys. At three or fewer, plan the successor survey.
+- **Handover.** Never pass a key on. The next survey names a new owner script (SUR-12).
 
 ## Scheduled-job alerts
 
@@ -256,6 +341,117 @@ The matrix builds the English developer profile with fixture activity and roadma
 updates and survey results come from the development server's fixture routes, because their
 committed data changes on a schedule. Add new pages to `PAGES` in `test/matrix/matrix.spec.ts`; the
 search overlay (B31), a survey step (B32) and a config wizard step (B33) are still missing.
+
+## Fork-only upstream cutover
+
+How the site moves from this fork to `IntersectMBO/cardano-db-sync` (B48). Like the next section,
+this one is **fork-only**: it is removed from the tree that goes upstream. Merging is only the first
+half. [Production go-live](#production-go-live) is the second.
+
+### Merge plan
+
+**Do not merge or rebase `release/community-site` into upstream.** Instead, open pull requests from
+fresh branches cut from upstream `master`, in this order:
+
+1. **Haddock annotations** (#117): documentation comments only. The reference pages are generated
+   from them, and the extraction workflow fails on drift without them.
+2. **Runtime configuration fixes** (#125, with its tests from #127 and #140). The guides describe the
+   behaviour these introduce. If IntersectMBO declines them, change the guides to match upstream
+   before the next step.
+3. **The site**: one squashed commit holding only the paths below.
+
+A direct merge was tried on 2026-12-26 against upstream `c49b7268` and rejected because:
+
+- it conflicts in `.gitignore` and in Haskell sources;
+- both sides added a migration 52 (`migration-2-0052-20261029.sql` here,
+  `migration-2-0052-20261028.sql` upstream). The one here must take the next free upstream number,
+  in its file name and in its body, and must never ship as 52;
+- it would carry this fork's CI, and commit messages crediting AI tools, into upstream history.
+
+IntersectMBO has **not yet agreed** to this plan. Record the agreement in the table below.
+
+### Prepare the site branch
+
+1. Sync upstream `master` into `release/community-site`, then bring the site up to date with it:
+   regenerate the schema, explorer, version and Haddock artifacts, and port upstream's edits to the
+   retired `doc/` files into the guides. On 2026-12-26 that meant `command-line-options`, `docker`,
+   `release-process`, `schema` and `state-snapshot`.
+2. Get **Docs CI gate** green on `release/community-site`. It has been failing on the npm advisory
+   check, and nothing deploys until it passes.
+3. Build the branch:
+
+   ```sh
+   git switch -c docs/community-site upstream/master
+   git checkout origin/release/community-site -- docs .github/actions .github/dependabot.yml \
+     .github/workflows/{extract-haddock,extract-schema,guide-history}.yml ':(glob).github/workflows/docs-*.yml'
+   git rm -r doc
+   git rm -f .github/workflows/docs-weekly-dispatch.yml docs/test/unit/blacksmith-routing.test.ts
+   git diff upstream/master...origin/release/community-site -- .gitattributes Readme.md \
+     CONTRIBUTING.rst scripts/README.md scripts/git-pre-commit-hook | git apply --3way --index
+   ```
+
+4. Remove the fork-only parts that are left:
+   - the `site-runner` style jobs that call `blacksmith-selector.yml`, their `needs` entries and the
+     Blacksmith path filters. Pin those jobs to `ubuntu-24.04`;
+   - the three `release/community-site` branch settings in `docs-i18n.yml`: change them to `master`, or
+     translations never upload and their pull requests target a missing branch;
+   - the runner and weekly-dispatch cases in `docs-browser-workflow.test.ts`,
+     `repository-workflow.test.ts` and `workflows.test.ts` under `docs/test/unit/`;
+   - both **Fork-only** sections of this file.
+5. Run the full docs checks and build both profiles. Then run the audit.
+
+### Audit before every upstream push
+
+No AI or process file reaches upstream: no agent instructions, checklists, plans, audits or drafts.
+Each command must print nothing:
+
+```sh
+git diff --name-only upstream/master...HEAD | grep -iE \
+  '(^|/)(claude|agents?|gemini|copilot-instructions|checklist|specification|product|kickoff|plan)\.md$|(^|/)\.(claude|cursor|agents|codex|gitnexus|spec)(/|$)|(^|/)plan/|(audit|draft)[^/]*\.(md|html)$'
+git diff --name-only upstream/master...HEAD | grep -iE 'blacksmith|classify-ci-diff|weekly-dispatch'
+git diff --name-only upstream/master...HEAD | grep -E '\.(hs|cabal|sql)$' | grep -v '^docs/'
+git log --format='%h %an %B' upstream/master..HEAD | grep -iE 'claude|anthropic|copilot|openai|generated with'
+```
+
+The third applies to the site pull request only. Check the pull request description by eye as well.
+
+### Rehearsal record
+
+Rehearsed on 2026-12-26 on a local tree, not pushed:
+
+| Step                                                           | Result                                                  | Time        |
+| -------------------------------------------------------------- | ------------------------------------------------------- | ----------- |
+| Assemble the upstream tree, audit it, run 17 static checks     | passed, 0 audit findings                                | 27 s        |
+| Build every locale                                             | passed, 27 MB for production                            | 3 min 8 s   |
+| Serve the production build on this machine under its host name | 115 sitemap pages, five locales, 404 and `CNAME` passed | 3 s         |
+| Unit tests on the assembled tree                               | **failed**, see below                                   | not timed   |
+| Fork deploy, for scale (run 46455751074, 2026-11-30)           | passed                                                  | 4 min 24 s  |
+| Fork pipeline from push to deployed (the same run)             | passed                                                  | 19 min 28 s |
+| Approval gate, custom domain, DNS, HTTPS certificate           | **not rehearsed**                                       | none        |
+
+The unit failures are the work the merge plan lists: the fork's runner and dispatch tests, the guides
+that describe #125, upstream command-line flags with no documentation yet, and a migration count
+that changes with the upstream sync. The site pull request is not ready until they pass.
+
+To rehearse the last row, the fork needs a spare host name. Create a protected `production`-style
+environment, set that name as the fork's Pages custom domain, add its DNS record, wait for HTTPS,
+then undo it in the [rollback](#rolling-back) order. The developer build expects the `github.io`
+subpath, so the fork's site is broken while the domain is set: agree a time first.
+
+### Sign-off
+
+Nothing here is assumed. An empty row blocks the step it names.
+
+| Needed                                                       | Blocks             | Who and when | Link |
+| ------------------------------------------------------------ | ------------------ | ------------ | ---- |
+| IntersectMBO agrees to the merge plan in writing             | first upstream PR  | _open_       |      |
+| Decision on the runtime configuration fixes                  | the site PR        | _open_       |      |
+| Owners for repository admin, organization owner and DNS      | go-live step 1     | _open_       |      |
+| Production reviewers named                                   | go-live step 1     | _open_       |      |
+| Custom domain rehearsed on the fork, with times              | go-live step 4     | _open_       |      |
+| Imprint and privacy decision                                 | go-live step 5     | _open_       |      |
+| Decision on each scheduled workflow                          | go-live step 5     | _open_       |      |
+| Five survey signers named, and each has accepted key custody | mainnet survey B39 | _open_       |      |
 
 ## Fork-only balanced Blacksmith CI
 
