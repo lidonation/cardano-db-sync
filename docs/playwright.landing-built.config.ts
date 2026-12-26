@@ -14,6 +14,9 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Runs the landing, FAQ and Ecosystem contracts on shipped CSS, which is optimized only in builds. */
 export default defineConfig({
+  // On pull requests the diff capture runs `git fetch --depth=1`, which makes a full clone shallow
+  // and stops the updates plugin from reading history.
+  captureGitInfo: {diff: false},
   testDir: 'test/browser',
   testMatch: ['landing.spec.ts', 'faq.spec.ts', 'ecosystem.spec.ts', 'commit-activity.spec.ts'],
   fullyParallel: true,

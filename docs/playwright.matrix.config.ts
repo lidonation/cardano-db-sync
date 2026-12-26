@@ -26,6 +26,9 @@ export const FIXTURE_URL = url(FIXTURE_PORT);
  * browser runs in the container, so text is rasterized identically on every host.
  */
 export default defineConfig({
+  // On pull requests the diff capture runs `git fetch --depth=1`, which makes a full clone shallow
+  // and stops the updates plugin from reading history.
+  captureGitInfo: {diff: false},
   testDir: 'test/matrix',
   snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
   fullyParallel: true,
