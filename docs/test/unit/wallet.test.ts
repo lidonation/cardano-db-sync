@@ -8,8 +8,8 @@ function fixture(id = 0) {
   const api = {
     getNetworkId: vi.fn(async () => id),
     getUtxos: vi.fn(async () => ['a0']),
-    getChangeAddress: vi.fn(async () => '60aa'),
-    getRewardAddresses: vi.fn(async () => ['e0aa']),
+    getChangeAddress: vi.fn(async () => `6${id}aa`),
+    getRewardAddresses: vi.fn(async () => [`e${id}aa`]),
     signTx: vi.fn(async () => 'a100'),
     submitTx: vi.fn(async () => 'ab'.repeat(32)),
   } satisfies Cip30SurveyApi;
@@ -165,8 +165,8 @@ describe('ENV-2 guarded transaction pipeline (R2, R4)', () => {
       expect(f.transaction.build).toHaveBeenCalledWith({
         network,
         utxos: ['a0'],
-        changeAddress: '60aa',
-        rewardAddresses: ['e0aa'],
+        changeAddress: `6${id}aa`,
+        rewardAddresses: [`e${id}aa`],
       });
       expect(f.api.signTx).toHaveBeenCalledWith('84a0', false);
       expect(f.transaction.assemble).toHaveBeenCalledWith('84a0', 'a100');
@@ -230,6 +230,42 @@ describe('ENV-2 guarded transaction pipeline (R2, R4)', () => {
       code: 'WALLET_DISCONNECTED',
     });
   });
+
+  it.each([
+    ['preview', 0, 'change', '61aa'],
+    ['preview', 0, 'reward', 'e1aa'],
+    ['mainnet', 1, 'change', '60aa'],
+    ['mainnet', 1, 'reward', 'e0aa'],
+  ] as const)(
+    'blocks %s when the wallet reports network %i but returns a wrong-network %s address',
+    async (network, id, kind, address) => {
+      const f = fixture(id);
+      if (kind === 'change') f.api.getChangeAddress.mockResolvedValue(address);
+      else f.api.getRewardAddresses.mockResolvedValue([`e${id}aa`, address]);
+      const session = await connectWallet('example', network, f.registry);
+      await expect(session.signAndSubmit(f.transaction)).rejects.toBeInstanceOf(
+        WalletNetworkMismatchError,
+      );
+      expect(f.transaction.build).not.toHaveBeenCalled();
+      expect(f.api.signTx).not.toHaveBeenCalled();
+      expect(f.api.submitTx).not.toHaveBeenCalled();
+      await expect(session.signAndSubmit(f.transaction)).rejects.toMatchObject({
+        code: 'WALLET_DISCONNECTED',
+      });
+    },
+  );
+
+  it.each(['build', 'assemble'] as const)(
+    'keeps the named network block when %s detects the mismatch',
+    async (stage) => {
+      const f = fixture();
+      const mismatch = new WalletNetworkMismatchError('preview', 1);
+      f.transaction[stage].mockRejectedValue(mismatch);
+      const session = await connectWallet('example', 'preview', f.registry);
+      await expect(session.signAndSubmit(f.transaction)).rejects.toBe(mismatch);
+      expect(f.api.submitTx).not.toHaveBeenCalled();
+    },
+  );
 
   it('fails closed if a network query fails after connecting', async () => {
     const f = fixture();

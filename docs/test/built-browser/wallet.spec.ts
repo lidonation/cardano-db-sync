@@ -72,7 +72,7 @@ test('simulated CIP-30 bridge signs a matching-network flow under the built CSP'
     const api = {
       getNetworkId: async () => (expected === 'preview' ? 0 : 1),
       getUtxos: async () => ['a0'],
-      getChangeAddress: async () => '60aa',
+      getChangeAddress: async () => (expected === 'preview' ? '60aa' : '61aa'),
       getRewardAddresses: async () => [],
       signTx: async () => {
         actions.push('sign');
@@ -135,7 +135,7 @@ test('simulated wrong-network wallet is a named hard block, even if switched aft
         enable: async () => ({
           getNetworkId: async () => current,
           getUtxos: async () => ['a0'],
-          getChangeAddress: async () => '60aa',
+          getChangeAddress: async () => `6${matching}aa`,
           getRewardAddresses: async () => [],
           signTx: async () => {
             actions.push('sign');

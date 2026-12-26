@@ -24,7 +24,13 @@ here: B32 owns the designed form, localized status copy and focus/error presenta
   immediately before sign, after sign before assembly and immediately before submit. A mismatch
   throws `WalletNetworkMismatchError` with code `WALLET_NETWORK_MISMATCH`; there is no override.
   Network lookup failures also block every downstream action.
-- Show named errors using the composer's localized error/status components. Do not render or log
+- The change address and every reward address must carry the site's network in their CIP-19 header,
+  whatever `getNetworkId()` reports. A mismatch, or an address without a network id (Byron), is the
+  same hard block before `build` runs. UTxO addresses sit inside CBOR, so checking them stays with
+  `build`. If `build` or `assemble` throws `WalletNetworkMismatchError`, it reaches the composer
+  unchanged; any other error becomes a generic `WalletError`.
+- Show named errors using the composer's localized error/status components. `WalletErrorCode` lists
+  every `WalletError` code. Do not render or log
   raw extension `info`, addresses, UTxOs, transaction bytes or wallet secrets. The adapter's error
   messages are safe fallback text, not the final localized UI dictionary.
 - Disconnect the old session on wallet selection changes, route exit and component unmount. A
