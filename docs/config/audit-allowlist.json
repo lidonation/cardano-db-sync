@@ -18,6 +18,24 @@
       "package": "serialize-javascript",
       "reason": "Via copy-webpack-plugin and css-minimizer-webpack-plugin inside @docusaurus/bundler (serialize-javascript@6; the fix is 7.0.5, a major). The RCE needs attacker-crafted RegExp/Date objects to be serialized; both plugins serialize only build options written in this repository. Build-time only.",
       "expires": "2027-01-09"
+    },
+    {
+      "id": "GHSA-wp8c-jm64-5g84",
+      "package": "parse5",
+      "reason": "parse5@7 via cheerio and hast-util-raw (@docusaurus/mdx-loader); the fix is 8.1.1, a major the latest cheerio (1.2.0) does not accept. The crash needs raw consecutive low surrogates in the input string. Every document parsed here is this repository's own content or bytes decoded as UTF-8, which cannot produce a lone surrogate. Build and test time only, never shipped to the browser.",
+      "expires": "2027-01-26"
+    },
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "reason": "domutils@3 via cheerio and domutils@2 via html-webpack-plugin's renderkid; the fix is 4.1.0, a major the advisory states cheerio 1.2.0 does not work with. Quadratic CPU use needs a hostile, very large document. Inputs are this repository's own pages plus the size-limited GitHub roadmap page, so the worst case is a slow build. Build and test time only, never shipped to the browser.",
+      "expires": "2027-01-26"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "reason": "Same packages and paths as GHSA-42h4-gpjh-8xhf. Only getFeed(), reached through htmlparser2's parseFeed(), is affected; nothing in this repository calls either. Build and test time only.",
+      "expires": "2027-01-26"
     }
   ]
 }
