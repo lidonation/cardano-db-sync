@@ -35,9 +35,17 @@ function paintedText(): Sample[] {
     return [channels[0], channels[1], channels[2], channels[3] ?? 1];
   };
   const over = (top: Colour, under: Colour): Colour => {
-    const mix = (i: number) => top[i] * top[3] + under[i] * (1 - top[3]);
-    return [mix(0), mix(1), mix(2), 1];
+    const alpha = top[3] + under[3] * (1 - top[3]);
+    if (alpha === 0) return [0, 0, 0, 0];
+    const mix = (i: number) => (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / alpha;
+    return [mix(0), mix(1), mix(2), alpha];
   };
+  const fade = (colour: Colour, opacity: string): Colour => [
+    colour[0],
+    colour[1],
+    colour[2],
+    colour[3] * Number(opacity),
+  ];
 
   const root = getComputedStyle(document.documentElement);
   const surfaces = new Map<string, string>();
@@ -57,9 +65,17 @@ function paintedText(): Sample[] {
     probe.remove();
   }
 
-  /** The element's background, its covering pseudo-element fills, and its ancestors, composited. */
-  const backdrop = (element: Element): Colour => {
-    const layers: Colour[] = [];
+  /**
+   * The text colour and the surface under it, composited through the element's background, its
+   * covering pseudo-element fills and its ancestors. Opacity fades both, as the browser paints it.
+   */
+  const painted = (element: Element, textColour: Colour): {ink: Colour; surface: Colour} => {
+    let ink = textColour;
+    let surface: Colour = [0, 0, 0, 0];
+    const paint = (layer: Colour) => {
+      ink = over(ink, layer);
+      surface = over(surface, layer);
+    };
     for (let node: Element | null = element; node; node = node.parentElement) {
       const box = node.getBoundingClientRect();
       for (const pseudo of ['::after', '::before']) {
@@ -68,29 +84,40 @@ function paintedText(): Sample[] {
         const covers =
           parseFloat(style.width) >= box.width * 0.9 &&
           parseFloat(style.height) >= box.height * 0.8;
-        if (covers) layers.push(parse(style.backgroundColor));
+        if (covers) paint(fade(parse(style.backgroundColor), style.opacity));
       }
-      layers.push(parse(getComputedStyle(node).backgroundColor));
-      if (layers.some((layer) => layer[3] === 1)) break;
+      const style = getComputedStyle(node);
+      if (style.backgroundImage !== 'none' && surface[3] < 1) {
+        throw new Error('Text over a background image needs a pixel measurement');
+      }
+      paint(parse(style.backgroundColor));
+      ink = fade(ink, style.opacity);
+      surface = fade(surface, style.opacity);
     }
-    return layers.reduceRight<Colour>((under, layer) => over(layer, under), [255, 255, 255, 1]);
+    paint([255, 255, 255, 1]);
+    return {ink, surface};
   };
 
   const samples: Sample[] = [];
-  const measure = (element: Element, style: CSSStyleDeclaration, text: string) => {
-    const surface = backdrop(element);
+  const measure = (
+    element: Element,
+    style: CSSStyleDeclaration,
+    textColour: Colour,
+    text: string,
+  ) => {
+    const {ink, surface} = painted(element, textColour);
     const rgb = (colour: Colour) => `rgb(${colour.slice(0, 3).join(', ')})`;
     const size = parseFloat(style.fontSize);
     samples.push({
       text: text.trim().slice(0, 40),
-      colour: rgb(over(parse(style.color), surface)),
+      colour: rgb(ink),
       surface: rgb(surface),
       token: surfaces.get(surface.slice(0, 3).map(Math.round).join(',')) ?? 'no surface token',
       floor: size >= 24 || (size >= 19 && Number(style.fontWeight) >= 700) ? 3 : 4.5,
     });
   };
 
-  const exempt = 'script, style, noscript, svg, [disabled], [aria-disabled="true"]';
+  const exempt = 'script, style, noscript, [disabled], [aria-disabled="true"]';
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
     return (
@@ -104,7 +131,10 @@ function paintedText(): Sample[] {
     const element = walker.currentNode.parentElement!;
     const text = walker.currentNode.textContent ?? '';
     if (!text.trim() || element.closest(exempt) || !visible(element)) continue;
-    measure(element, getComputedStyle(element), text);
+    const style = getComputedStyle(element);
+    // An SVG label is painted with `fill`, and is measured against the page, not other shapes.
+    const colour = element instanceof SVGElement ? style.fill : style.color;
+    measure(element, style, parse(colour), text);
   }
   for (const field of Array.from(
     document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -112,7 +142,8 @@ function paintedText(): Sample[] {
     ),
   )) {
     if (field.matches(exempt) || !visible(field)) continue;
-    measure(field, getComputedStyle(field, '::placeholder'), field.placeholder);
+    const style = getComputedStyle(field, '::placeholder');
+    measure(field, style, fade(parse(style.color), style.opacity), field.placeholder);
   }
   return samples;
 }

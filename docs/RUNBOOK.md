@@ -238,6 +238,9 @@ cell runs axe (WCAG 2.2 A and AA), measures every visible text node and placehol
 surface it is painted on (FLOOR-1, FLOOR-2), and compares a 900 px high screenshot with
 `test/matrix/baselines/<page>/<palette>-<width>.png`. `Docs CI gate` requires it.
 
+The contrast measure follows opacity and covering pseudo-element fills. It measures an SVG label
+against the page, not the shapes behind it, and fails on text over a background image.
+
 It needs Docker. The browser runs in the Playwright image pinned by digest in
 `scripts/visual-matrix.mjs`; change that digest in the same commit as `@playwright/test`, then
 redraw the baselines. The image is `linux/amd64` everywhere, so an arm64 host emulates it.

@@ -3,7 +3,7 @@ import {expect, test} from '@playwright/test';
 
 import {UPDATES_FIXTURE_PATH} from '../../plugins/inventory';
 import {BUILT_URL, FIXTURE_URL} from '../../playwright.matrix.config';
-import {openPalette} from '../browser/audits';
+import {openPalette, WCAG_TAGS} from '../browser/audits';
 
 import {lowContrastText} from './text-contrast';
 
@@ -56,9 +56,7 @@ for (const [name, url] of Object.entries(PAGES)) {
         await expect
           .soft(page)
           .toHaveScreenshot([name, `${palette}-${width}.png`], {mask: [buildYear]});
-        const axe = await new AxeBuilder({page})
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const axe = await new AxeBuilder({page}).withTags(WCAG_TAGS).analyze();
         expect
           .soft(
             axe.violations.flatMap(({id, nodes}) =>
