@@ -386,6 +386,8 @@ describe('Updates page and fixture isolation (B44-d, VER-5, A11Y-18)', () => {
           .map((_, node) => page(node).attr('href'))
           .get();
         expect(visible).toEqual(thisWeek);
+        // After a quiet week both lists are empty, so the count proves the panel still rendered.
+        expect(page('main [role="status"] span').first().text()).toBe(String(thisWeek.length));
         const links = rss('item > link')
           .map((_, node) => rss(node).text())
           .get();
